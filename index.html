@@ -1224,10 +1224,11 @@ async function escPdf(){
       doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text(nome.toUpperCase(),x,34);
       doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text('ESCALA DE FOLGAS · '+escNome(escSt.ym).toUpperCase(),x,50);
     }
-    topo(); var y=80, primeiro=true;
+    topo(); var y=80, primeiro=true, pgH=doc.internal.pageSize.getHeight();
+    function legenda(){doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(102,102,96); doc.text('F = folga · D = domingo de folga (vale como 1 das 2 folgas da semana) · Regra: 2 folgas por semana e 1 domingo por mês.',M,pgH-16);}
     escGrupos().forEach(function(g){
       var l=g.lista, s=g.setor+' · '+g.turno;
-      if(!primeiro){doc.addPage(); topo(); y=80;} primeiro=false;
+      var hEst=20+19.5+(l.length+1)*12.2+10; if(!primeiro && y+hEst>pgH-34){legenda(); doc.addPage(); topo(); y=80;} primeiro=false;
       doc.setFillColor(C.acc[0],C.acc[1],C.acc[2]); doc.rect(M,y,4,14,'F');
       doc.setTextColor(26,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(s.toUpperCase()+' · '+l.length+' colaborador(es)',M+10,y+11);
       var head=[['Nome'].concat(dias.map(function(d){return Number(d.slice(8))+'\n'+ESC_DS[escDow(d)];})).concat(['Tot','Dom'])];
@@ -1252,9 +1253,9 @@ async function escPdf(){
             }
           }
         }});
-      var yy=doc.lastAutoTable.finalY+12; doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(102,102,96);
-      doc.text('F = folga · D = domingo de folga (vale como 1 das 2 folgas da semana) · Regra: 2 folgas por semana e 1 domingo por mês.',M,yy);
+      y=doc.lastAutoTable.finalY+16;
     });
+    legenda();
     doc.save('escala-folgas-'+slug+'-'+escSt.ym+'.pdf'); escMsg('PDF gerado.');
   }catch(e){escMsg('Erro no PDF: '+e.message,true);}
 }
