@@ -408,7 +408,7 @@ body.desk .fd-grid{grid-template-columns:repeat(4,1fr)}
 <div class="hdr">
 <button class="back" onclick="manVoltar()">‹</button>
 <div class="htxt"><h1>Manutenção</h1><p>Chamados do grupo</p></div>
-<div class="hdr-right"><span class="unit-badge" id="man-badge"></span></div>
+<div class="hdr-right"><div id="man-bell" onclick="manNtAbrir()" style="position:relative;cursor:pointer;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:20px" title="Avisos de mudança de status">🔔<span id="man-bell-badge" style="display:none;position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e53935;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:border-box">0</span></div><span class="unit-badge" id="man-badge"></span></div>
 </div>
 <div class="body" id="man-body"></div>
 </div>
@@ -4704,6 +4704,7 @@ function manPin(cb){
   if(s.trim()==='000813'){ sessionStorage.setItem('manGestor','1'); cb(); } else toast('Senha incorreta');
 }
 function manInit(){
+  try{ manNtInit(); }catch(e){}
   if(man.on) return; man.on=true;
   try{
     manRef().on('value',function(s){ man.all=s.val()||{}; var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')) manRender(); var rl=document.getElementById('s-relatorios'); if(rl&&rl.classList.contains('active')) manRelRender(); });
@@ -4711,6 +4712,66 @@ function manInit(){
     db.ref('manutencao/config/alertas').on('value',function(s){ man.alertas=s.val()||{}; var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')&&man.view==='forn') manRender(); });
   }catch(e){ console.warn(e); }
 }
+/* ── SININHO: avisos de mudança de status ── */
+var manNt={all:{},on:false};
+function manNtDev(){ try{ var d=localStorage.getItem('manDev'); if(!d){ d='d'+Math.random().toString(36).slice(2,10); localStorage.setItem('manDev',d); } return d; }catch(e){ return 'x'; } }
+function manNtVisto(){ try{ var v=localStorage.getItem('manNotifVisto'); if(v===null){ localStorage.setItem('manNotifVisto',String(Date.now())); return Date.now(); } return Number(v)||0; }catch(e){ return 0; } }
+function manNtLista(){ var u=getUnidadeAtual(); return Object.keys(manNt.all).map(function(k){ var n=manNt.all[k]; n._k=k; return n; }).filter(function(n){ return n.unidade===u; }).sort(function(a,b){ return b.ts-a.ts; }); }
+function manNtNaoLidas(){ var v=manNtVisto(); return manNtLista().filter(function(n){ return n.ts>v; }); }
+function manNtBadge(){ var b=document.getElementById('man-bell-badge'); if(!b) return; var n=manNtNaoLidas().length; b.style.display=n>0?'flex':'none'; b.textContent=n>99?'99+':n; }
+function manNtAviso(n){
+  if(!n||n.unidade!==getUnidadeAtual()||n.dev===manNtDev()) return;
+  var msg='🔔 '+(n.tipo||'Chamado')+' · '+(n.setor||'')+': '+n.de+' → '+n.para;
+  try{ toast(msg); }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+  try{ if(window.Notification&&Notification.permission==='granted') new Notification('Manutenção — '+n.unidade,{body:(n.tipo||'')+' · '+(n.setor||'')+(n.local?' · '+n.local:'')+'\n'+n.de+' → '+n.para,tag:n._k||''}); }catch(e){}
+}
+function manNtInit(){
+  if(manNt.on) return; manNt.on=true; manNtVisto();
+  var first=true;
+  try{
+    db.ref('manutencao/notif').limitToLast(80).on('value',function(s){
+      var v=s.val()||{};
+      if(!first) Object.keys(v).forEach(function(k){ if(!manNt.all[k]){ v[k]._k=k; manNtAviso(v[k]); } });
+      first=false; manNt.all=v; manNtBadge(); manNtRender();
+    });
+  }catch(e){ console.warn(e); }
+}
+function manNtAbrir(){
+  try{ if(window.Notification&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+  var m=document.getElementById('modal-man-nt');
+  if(!m){
+    m=document.createElement('div'); m.id='modal-man-nt';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
+    m.innerHTML='<div style="background:#fff;width:100%;max-width:520px;max-height:85vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column"><div style="padding:16px 18px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:10px"><div style="font-weight:700;font-size:16px;flex:1">🔔 Mudanças de status</div><button onclick="manNtFechar()" style="border:0;background:#eee;border-radius:8px;padding:6px 12px;font-size:14px">Fechar</button></div><div id="man-nt-corpo" style="overflow-y:auto;padding:10px 14px 24px"></div></div>';
+    m.addEventListener('click',function(e){ if(e.target===m) manNtFechar(); });
+    document.body.appendChild(m);
+  }
+  m.style.display='flex'; manNtRender();
+}
+function manNtFechar(){ var m=document.getElementById('modal-man-nt'); if(m) m.style.display='none'; }
+function manNtLerTodas(){ var l=manNtLista(); var mx=l.length?l[0].ts:Date.now(); try{ localStorage.setItem('manNotifVisto',String(Math.max(mx,Date.now()))); }catch(e){} manNtBadge(); manNtRender(); }
+function manNtIr(id){
+  manNtFechar();
+  if(!man.all[id]){ toast('Chamado não existe mais'); return; }
+  manAbrirChamado(id);
+}
+function manNtRender(){
+  var c=document.getElementById('man-nt-corpo'), m=document.getElementById('modal-man-nt');
+  if(!c||!m||m.style.display==='none') return;
+  var lista=manNtLista(), v=manNtVisto();
+  if(!lista.length){ c.innerHTML='<div style="text-align:center;color:#888;padding:30px 0">Nenhuma mudança de status ainda ✅</div>'; return; }
+  var nl=lista.filter(function(n){ return n.ts>v; }).length;
+  c.innerHTML=(nl?'<button onclick="manNtLerTodas()" style="width:100%;border:0;background:#eee;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px">Marcar '+nl+' como lida'+(nl>1?'s':'')+'</button>':'')
+  +lista.map(function(n){
+    var novo=n.ts>v, d=new Date(n.ts);
+    return '<div data-id="'+manEsc(n.id)+'" onclick="manNtIr(this.dataset.id)" style="cursor:pointer;border:1px solid '+(novo?'#e53935':'#eee')+';background:'+(novo?'#fff8f7':'#fff')+';border-radius:12px;padding:10px 12px;margin-bottom:10px">'
+     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+(novo?'<span style="width:9px;height:9px;border-radius:50%;background:#e53935;display:inline-block"></span>':'')+manBadge(n.de)+'<span style="color:#888">→</span>'+manBadge(n.para)+'</div>'
+     +'<div style="font-weight:600;font-size:14px;margin-top:6px">'+manTipoIco(n.tipo)+' '+manEsc(n.tipo)+' · '+manEsc(n.setor)+(n.local?' · '+manEsc(n.local):'')+'</div>'
+     +'<div style="font-size:12px;color:#888;margin-top:3px">por '+manEsc(n.por)+' · '+d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div></div>';
+  }).join('');
+}
+try{ setTimeout(function(){ try{ manNtInit(); }catch(e){} },2000); }catch(e){}
 function manAbrir(){ man.view='lista'; goTo('s-manut'); }
 function manVoltar(){
   if(man.view!=='lista'){ man.view='lista'; man.sel=null; man.edF=null; manRender(); return; }
@@ -4924,6 +4985,7 @@ async function manSalvarGestao(){
   try{
     await manRef().child(man.sel).update(up);
     if(acoes.length||obs) await manRef().child(man.sel).child('historico').push({ts:Date.now(),por:manNomeGestor(),acao:acoes.join(' · ')||'Observação',obs:obs||null});
+    if(st!==ant){ try{ await db.ref('manutencao/notif').push({id:man.sel,unidade:c.unidade,tipo:c.tipo||'',setor:c.setor||'',local:c.local||null,de:ant,para:st,por:manNomeGestor(),ts:Date.now(),dev:manNtDev()}); }catch(e){ console.warn(e); } }
     toast('Atualizado ✅');
   }catch(e){ toast('Erro: '+e.message); }
 }
