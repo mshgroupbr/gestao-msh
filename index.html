@@ -1689,6 +1689,7 @@ function renderHomeTabVisao(perfil, body){
         '<div class="admin-card" onclick="goTo(\'s-ponto\')"><div class="admin-ico" style="background:var(--bl-l);color:var(--bl)">🕐</div><div class="admin-lb">Ponto / Frequência</div></div>'+
       '</div>';
     carregarHomeQuickStatsMaster();
+    try{ manPanMontar(body); }catch(e){ console.warn(e); }
   } else if(perfil==='gerente'){
     const nome=sessionStorage.getItem('gerenteNome')||'Gerente';
     body.innerHTML=
@@ -4795,7 +4796,7 @@ function manInit(){
   try{ manNtInit(); }catch(e){}
   if(man.on) return; man.on=true;
   try{
-    manRef().on('value',function(s){ man.all=s.val()||{}; var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')) manRender(); var rl=document.getElementById('s-relatorios'); if(rl&&rl.classList.contains('active')) manRelRender(); });
+    manRef().on('value',function(s){ man.all=s.val()||{}; man.loaded=true; try{ manPanHome(); }catch(e){} var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')) manRender(); var rl=document.getElementById('s-relatorios'); if(rl&&rl.classList.contains('active')) manRelRender(); });
     db.ref('manutencao/fornecedores').on('value',function(s){ man.forn=s.val()||{}; var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')&&(man.view==='forn'||man.view==='det')) manRender(); });
     db.ref('manutencao/config/alertas').on('value',function(s){ man.alertas=s.val()||{}; var sc=document.getElementById('s-manut'); if(sc&&sc.classList.contains('active')&&man.view==='forn') manRender(); });
   }catch(e){ console.warn(e); }
@@ -4860,6 +4861,92 @@ function manNtRender(){
   }).join('');
 }
 try{ setTimeout(function(){ try{ manNtInit(); }catch(e){} },2000); }catch(e){}
+/* ── PANORAMA DE MANUTENÇÃO (Gestão Master) ── */
+var MAN_US=['Cali Cravings','Texas Country Bar'], MAN_UCOR={'Cali Cravings':[44,62,53],'Texas Country Bar':[122,31,31]};
+function manPanDados(un){
+  var l=manLista().filter(function(c){ return c.unidade===un; }), mes=manHoje().slice(0,7);
+  var pend=l.filter(function(c){ return !manFechado(c); });
+  var cont=function(arr){ return pend.filter(function(c){ return arr.indexOf(manSt(c))>=0; }).length; };
+  var conc=l.filter(function(c){ return manFechado(c)&&(c.resolvidoDia||'').slice(0,7)===mes; });
+  var comCusto=l.filter(function(c){ return c.custo>0&&manCustoDia(c).slice(0,7)===mes; });
+  var custoMes=comCusto.reduce(function(a,c){ return a+Number(c.custo); },0);
+  var porSetor={}; MAN_SETORES.forEach(function(s){ porSetor[s]=0; });
+  comCusto.forEach(function(c){ var s=MAN_SETORES.indexOf(c.setor)>=0?c.setor:'Outros'; porSetor[s]+=Number(c.custo); });
+  var ord=pend.slice().sort(function(a,b){ var pa=MAN_PRIO.indexOf(b.prioridade)-MAN_PRIO.indexOf(a.prioridade); if(pa) return pa; return (a.criadoTs||0)-(b.criadoTs||0); });
+  var antigo=pend.reduce(function(m,c){ return Math.max(m,manDias(c.abertura)); },0);
+  return {un:un,pend:ord,total:l.length,abertos:cont(['Aberto']),and:cont(['Em andamento','Orçamento aprovado','Parcialmente concluído']),par:cont(['Parado','Aguardando técnico','Orçamento não aprovado']),
+    urg:pend.filter(function(c){ return c.prioridade==='Urgente'||c.impacto; }).length,conc:conc,custoMes:custoMes,porSetor:porSetor,antigo:antigo};
+}
+function manPanMontar(body){
+  var g=body.querySelector('.admin-grid'); if(!g) return;
+  var d=document.createElement('div'); d.id='man-pan-home'; g.parentNode.insertBefore(d,g);
+  manInit(); manPanHome();
+}
+function manPanVer(un){ man.f.un=un; man.f.st='pend'; man.f.tipo=''; man.f.setor=''; manAbrir(); }
+function manPanHome(){
+  var el=document.getElementById('man-pan-home'); if(!el) return;
+  var h='<div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px"><div style="font-weight:700;font-size:14px;flex:1">🛠️ Panorama de manutenção</div><button class="btn-sm" onclick="manPdfGrupo()" style="padding:8px 12px">📄 PDF das 2 casas</button></div>';
+  if(!man.loaded){ el.innerHTML=h+'<div class="card" style="color:#888;text-align:center">Carregando…</div>'; return; }
+  MAN_US.forEach(function(u){
+    var D=manPanDados(u), c=MAN_UCOR[u], cor='rgb('+c[0]+','+c[1]+','+c[2]+')';
+    var kpi=function(v,l,col){ return '<div style="flex:1;min-width:30%;text-align:center;padding:6px 2px"><div style="font-size:20px;font-weight:700;color:'+col+'">'+v+'</div><div style="font-size:10.5px;color:#777">'+l+'</div></div>'; };
+    h+='<div class="card" style="padding:0;overflow:hidden;margin-bottom:12px">'
+     +'<div data-u="'+u+'" onclick="manPanVer(this.dataset.u)" style="background:'+cor+';color:#fff;padding:10px 14px;display:flex;align-items:center;cursor:pointer"><b style="flex:1;font-size:14px">'+u+'</b><span style="font-size:12px;opacity:.9">Ver chamados ›</span></div>'
+     +'<div style="padding:8px 10px"><div style="display:flex;flex-wrap:wrap">'
+     +kpi(D.abertos,'Abertos','#a32d2d')+kpi(D.and,'Em andamento','#b5720b')+kpi(D.par,'Parados / aguardando','#555')
+     +kpi(D.urg,'Urgentes / param operação','#a32d2d')+kpi(D.conc.length,'Concluídos no mês','#1d9e75')+kpi('<span style="font-size:15px">'+manBRL(D.custoMes)+'</span>','Custo do mês','#222')
+     +'</div>'
+     +(D.pend.length?'<div style="font-size:11.5px;color:#777;margin:6px 0 4px">'+D.pend.length+' pendente(s) · mais antigo há '+D.antigo+' dia(s)</div>'
+       +D.pend.slice(0,3).map(function(x){ return '<div data-id="'+manEsc(x.id)+'" onclick="manAbrirChamado(this.dataset.id)" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #e3e3e3;cursor:pointer"><span style="font-size:18px">'+manTipoIco(x.tipo)+'</span><div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+manEsc(x.setor)+(x.local?' · '+manEsc(x.local):'')+' — '+manEsc(x.descricao)+'</div><div style="font-size:11px;color:#888">'+manEsc(x.prioridade||'Média')+(x.impacto?' · ⛔ para a operação':'')+' · há '+manDias(x.abertura)+'d</div></div>'+manBadge(manSt(x))+'</div>'; }).join('')
+       :'<div style="text-align:center;color:#1d9e75;padding:10px 0;font-size:13px">Nenhum chamado pendente 🎉</div>')
+     +'</div></div>';
+  });
+  el.innerHTML=h;
+}
+async function manPdfGrupo(){
+  if(!man.loaded){ toast('Aguarde carregar os chamados'); return; }
+  try{
+    var D=MAN_US.map(manPanDados);
+    var doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'}), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), M=30, y=0;
+    doc.setFillColor(44,62,53); doc.rect(0,0,W,66,'F'); doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.text('MASHA GROUP · MANUTENÇÃO',M,32);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text('PANORAMA DAS CASAS  ·  Cali Cravings e Texas Country Bar  ·  '+manFmt(manHoje()),M,50); y=86;
+    var sec=function(t,c){ if(y>H-110){ doc.addPage(); y=40; } doc.setFillColor(c[0],c[1],c[2]); doc.rect(M,y,4,16,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(c[0],c[1],c[2]); doc.text(t.toUpperCase(),M+11,y+12); y+=24; };
+    var tb=function(head,body,c,cs,extra){ doc.autoTable(Object.assign({startY:y,head:[head],body:body,margin:{left:M,right:M},theme:'grid',styles:{fontSize:8,cellPadding:3.5,valign:'middle',lineColor:[220,220,220],lineWidth:0.4,textColor:[26,26,26]},headStyles:{fillColor:c,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[250,248,243]},columnStyles:cs||{}},extra||{})); y=doc.lastAutoTable.finalY+18; };
+    var R={halign:'right'};
+    var soma=function(k){ return D[0][k]+D[1][k]; };
+    sec('Comparativo das casas',[44,62,53]);
+    tb(['Indicador','Cali Cravings','Texas Country Bar','Total'],[
+      ['Chamados abertos (sem andamento)',D[0].abertos,D[1].abertos,soma('abertos')],
+      ['Em andamento / orçamento aprovado',D[0].and,D[1].and,soma('and')],
+      ['Parados / aguardando técnico',D[0].par,D[1].par,soma('par')],
+      ['Urgentes ou param a operação',D[0].urg,D[1].urg,soma('urg')],
+      ['Concluídos no mês',D[0].conc.length,D[1].conc.length,D[0].conc.length+D[1].conc.length],
+      ['Pendente mais antigo (dias)',D[0].antigo,D[1].antigo,Math.max(D[0].antigo,D[1].antigo)],
+      ['Custo de manutenção no mês',manBRL(D[0].custoMes),manBRL(D[1].custoMes),manBRL(D[0].custoMes+D[1].custoMes)]
+    ],[44,62,53],{1:R,2:R,3:R});
+    sec('Custo do mês por setor',[44,62,53]);
+    tb(['Setor','Cali Cravings','Texas Country Bar','Total'],MAN_SETORES.map(function(s){ return [s,manBRL(D[0].porSetor[s]),manBRL(D[1].porSetor[s]),manBRL(D[0].porSetor[s]+D[1].porSetor[s])]; }),[44,62,53],{1:R,2:R,3:R});
+    D.forEach(function(x){
+      var c=MAN_UCOR[x.un];
+      sec(x.un+' — chamados pendentes ('+x.pend.length+')',c);
+      if(!x.pend.length){ doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(29,158,117); doc.text('Nenhum chamado pendente.',M,y+8); y+=26; }
+      else tb(['Abertura','Setor','Tipo','Descrição','Prioridade','Status','Aberto há','Responsável'],
+        x.pend.map(function(k){ return [manFmt(k.abertura),k.setor||'—',k.tipo||'—',(k.local?k.local+' — ':'')+(k.descricao||''),(k.prioridade||'Média')+(k.impacto?' · para a operação':''),manSt(k),manDias(k.abertura)+'d',k.responsavel||'—']; }),c,{3:{cellWidth:150}},
+        {styles:{fontSize:7.5,cellPadding:3,valign:'middle',lineColor:[220,220,220],lineWidth:0.4,textColor:[26,26,26]},didParseCell:function(d){
+          if(d.section==='body'&&d.column.index===5){ var cc=MAN_COR[d.cell.raw]; if(cc){ d.cell.styles.textColor=manHexRgb(cc[0]); d.cell.styles.fontStyle='bold'; } }
+          if(d.section==='body'&&d.column.index===4&&/Urgente|operação/.test(String(d.cell.raw))){ d.cell.styles.textColor=[163,45,45]; d.cell.styles.fontStyle='bold'; }
+        }});
+      if(x.conc.length){
+        sec(x.un+' — concluídos no mês ('+x.conc.length+')',c);
+        tb(['Concluído em','Setor','Tipo','Descrição','Responsável','Custo'],x.conc.map(function(k){ return [manFmt(k.resolvidoDia),k.setor||'—',k.tipo||'—',(k.local?k.local+' — ':'')+(k.descricao||''),k.responsavel||'—',k.custo?manBRL(k.custo):'—']; }),c,{3:{cellWidth:170},5:R});
+      }
+    });
+    var n=doc.getNumberOfPages();
+    for(var p=1;p<=n;p++){ doc.setPage(p); doc.setDrawColor(220,215,205); doc.line(M,H-34,W-M,H-34); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(102,102,96); doc.text('MASHA GROUP · MANUTENÇÃO · PANORAMA DAS CASAS '+manFmt(manHoje()),M,H-22); doc.text('PAG. '+p+' / '+n,W-M,H-22,{align:'right'}); }
+    doc.save('Manutencao_2_casas_'+manHoje()+'.pdf');
+  }catch(e){ toast('Erro no PDF: '+e.message); console.warn(e); }
+}
+function manHexRgb(h){ h=String(h).replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
 function manAbrir(){ man.view='lista'; goTo('s-manut'); }
 function manVoltar(){
   if(man.view!=='lista'){ man.view='lista'; man.sel=null; man.edF=null; manRender(); return; }
