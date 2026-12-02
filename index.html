@@ -4084,11 +4084,12 @@ async function fdConstruir(slug, dia){
   });
   C.maiores = itensC.slice().sort(function(a,b){ return b.valor - a.valor; }).slice(0,5);
   const restantes = Math.max(0, diasNoMes - diaNum);
+  let ck = null; try{ const cs = await db.ref('gestao_checklist/'+slug+'/'+dia).once('value'); ck = cs.val() || null; }catch(e){ console.warn('checklist', e); }
   return {
     slug: slug, unidade: slug==='texas' ? 'Texas Country Bar' : 'Cali Cravings', dia: dia, mes: mes, diaNum: diaNum, diasNoMes: diasNoMes,
     gerente: sessionStorage.getItem('gerenteNome') || 'Master',
     fat: {a: T.a.fat, j: T.j.fat, dia: fatDia}, acum: acum, meta: meta, restantes: restantes,
-    T: T, desc: desc, C: C, R: R, rkTotal: rkTotal, rowsC: rowsC, op: op, det: fech.detalhamento || null, temVendas: linhas.length > 0
+    T: T, desc: desc, C: C, R: R, rkTotal: rkTotal, rowsC: rowsC, op: op, det: fech.detalhamento || null, temVendas: linhas.length > 0, ck: ck
   };
 }
 function fdPaxTurno(D, t){
@@ -4113,6 +4114,12 @@ function fdTextoWhats(D){
   if(D.C.tem) t += '❌ Cancelamentos: '+fdBRL(D.C.total)+' ('+D.C.linhas+' lançamentos)\n';
   const dt = D.det ? D.det.descTotal : (D.desc.itens + D.desc.servico);
   t += '🏷️ Descontos: '+fdBRL(dt)+'\n';
+  if(D.ck && D.ck.colaboradores){
+    const cl = Array.isArray(D.ck.colaboradores) ? D.ck.colaboradores : Object.values(D.ck.colaboradores);
+    const ok = cl.filter(function(c){ return c.atribuidas > 0 && c.concluidas >= c.atribuidas; }).length;
+    const nao = cl.filter(function(c){ return !(c.concluidas > 0); }).map(function(c){ return c.nome; });
+    t += '✅ Checklist: *'+ok+'/'+cl.length+'* completos'+(nao.length ? ' | ❌ Não fizeram: '+nao.join(', ') : '')+'\n';
+  }
   t += '\n_Dashboard completo em anexo (PDF)._';
   return t;
 }
@@ -4341,8 +4348,43 @@ async function fdGerarPdf(D){
     ['PAX por garçom/cumim (salão)', rat(paxA, salao('a')), rat(paxJ, salao('j'))]
   ], null, {1:R,2:R});
 
+  /* ---- 10 checklist ---- */
+  sec('10', 'Checklist da operação');
+  (function(){
+    const ck = D.ck;
+    const lista = (ck && ck.colaboradores) ? (Array.isArray(ck.colaboradores) ? ck.colaboradores.slice() : Object.values(ck.colaboradores)) : [];
+    if(!lista.length){
+      ensure(30); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(RED[0], RED[1], RED[2]);
+      doc.text('Sem dados do Checklist para esta data. Ninguém registrou atividade no app Checklist.', M, y+8); y += 28; return;
+    }
+    const sit = function(c){ return (c.atribuidas > 0 && c.concluidas >= c.atribuidas) ? 'Fez tudo' : (c.concluidas > 0 ? 'Parcial' : 'Não fez'); };
+    const ord = {'Não fez':0, 'Parcial':1, 'Fez tudo':2};
+    lista.sort(function(a, b){ return (ord[sit(a)] - ord[sit(b)]) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+    const nTudo = lista.filter(function(c){ return sit(c)==='Fez tudo'; }).length;
+    const nPar = lista.filter(function(c){ return sit(c)==='Parcial'; }).length;
+    const nNao = lista.filter(function(c){ return sit(c)==='Não fez'; }).length;
+    const hh = ck.atualizadoEm ? new Date(ck.atualizadoEm).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '—';
+    ensure(30); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(TXT[0], TXT[1], TXT[2]);
+    doc.text(nTudo+' fizeram tudo  ·  '+nPar+' parcial  ·  '+nNao+' não fizeram  (de '+lista.length+' escalados)', M, y+8);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(MUT[0], MUT[1], MUT[2]);
+    doc.text('Atualizado às '+hh, W-M, y+8, {align:'right'}); y += 16;
+    tabela(['Colaborador','Turno','Feitas','%','Selfie','Situação','Pendências'],
+      lista.map(function(c){
+        const pend = Array.isArray(c.pendentes) ? c.pendentes : (c.pendentes ? Object.values(c.pendentes) : []);
+        let ptxt = pend.join(', '); if(ptxt.length > 110) ptxt = ptxt.slice(0,107)+'...';
+        return [c.nome||'—', c.turno==='dia' ? 'Dia' : 'Noite', c.concluidas+'/'+c.atribuidas, (c.percentual||0)+'%', c.validou ? 'Sim' : 'Não', sit(c), ptxt || '—'];
+      }), null,
+      {0:{cellWidth:95}, 1:{cellWidth:36}, 2:{cellWidth:38, halign:'center'}, 3:{cellWidth:30, halign:'center'}, 4:{cellWidth:34, halign:'center'}, 5:{cellWidth:46, fontStyle:'bold'}, 6:{fontSize:7.5}},
+      {didParseCell: function(d){
+        if(d.section==='body' && d.column.index===5){
+          const v = d.cell.raw; const cor = v==='Fez tudo' ? GRN : (v==='Parcial' ? AMB : RED);
+          d.cell.styles.textColor = cor;
+        }
+      }});
+  })();
+
   /* ---- 09 relatos ---- */
-  sec('10', 'Relatos da operação');
+  sec('11', 'Relatos da operação');
   const relato = function(rot, t){
     const o = (D.op && (t==='a' ? D.op.almoco : D.op.jantar)) || {};
     const blocos = [['Resumo', o.resumo], ['Erros e problemas', o.erros], ['Acertos e destaques', o.acertos]];
@@ -4395,6 +4437,7 @@ async function fdGerarDashboard(){
     await fdSalvar(true);
     const D = await fdConstruir(slug, dia);
     if(!D.temVendas){ toast('⚠️ Sem vendas importadas para '+fdDataBR(dia)); }
+    if(!D.ck){ toast('⚠️ Sem dados do Checklist para '+fdDataBR(dia)+' (abra o app Checklist para atualizar)'); }
     const pdf = await fdGerarPdf(D);
     fdPdfCache = pdf;
     const url = URL.createObjectURL(pdf.blob);
