@@ -4349,6 +4349,7 @@ async function fdGerarPdf(D){
   ], null, {1:R,2:R});
 
   /* ---- 10 checklist ---- */
+  ensure(Math.min(560, 90 + (D.ck && D.ck.colaboradores ? Object.keys(D.ck.colaboradores).length : 1) * 18));
   sec('10', 'Checklist da operação');
   (function(){
     const ck = D.ck;
@@ -5166,4 +5167,4 @@ function manRelExcel(){
 </body>
 </html>
 
-<!-- rebuild 1796236076818 -->
+<!-- rebuild 1796236464485 -->
