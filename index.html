@@ -993,12 +993,14 @@ function escSemanas(ym){
   while(seg<=fim){var w=[];for(var i=0;i<7;i++)w.push(escAdd(seg,i)); sem.push({dias:w,noMes:w.filter(function(x){return x.slice(0,7)===ym;})}); seg=escAdd(seg,7);}
   return sem;
 }
+function escFixos(s){ if(!s) return []; return String(s).split(',').map(Number).filter(function(n){return n>=0&&n<=6;}); }
+function escFixoRot(s){ var dn=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], o=[1,2,3,4,5,6,0], f=escFixos(s); return o.filter(function(d){return f.indexOf(d)>=0;}).map(function(d){return dn[d];}).join('·'); }
 function escRegDias(reg){return {'5x2':2,'6x1':1,'4x3':3}[reg]||2;}
 function escReq(nDias,r){r=r||2; if(r===2) return nDias>=5?2:(nDias>=3?1:0); return Math.round(nDias*r/7);}
 var ESC_PESO={1:1,2:1,3:1,4:1.3,5:2,6:2.5,0:2};
 function escRand(seed){var s=seed>>>0;return function(){s=(s+0x6D2B79F5)>>>0;var t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 /* gera uma tentativa para um grupo (setor). membros: [{id}] */
-function escTentativa(ids,ym,rnd,regs){
+function escTentativa(ids,ym,rnd,regs,fixos){
   var dias=escDiasMes(ym), sem=escSemanas(ym);
   var doms=dias.filter(function(d){return escDow(d)===0;});
   var cnt={}; dias.forEach(function(d){cnt[d]=0;});
@@ -1006,7 +1008,8 @@ function escTentativa(ids,ym,rnd,regs){
   var viol=0, domDe={};
   /* domingo do mês: rodízio embaralhado */
   var ord=ids.slice(); for(var i=ord.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=ord[i];ord[i]=ord[j];ord[j]=t;}
-  if(doms.length){ord.forEach(function(id,k){domDe[id]=doms[k%doms.length]; cnt[domDe[id]]++; offs[id].push(domDe[id]);});}
+  ids.forEach(function(id){ ((fixos&&fixos[id])||[]).forEach(function(wd){ dias.forEach(function(d){ if(escDow(d)===wd && offs[id].indexOf(d)<0){ offs[id].push(d); cnt[d]++; } }); }); });
+  if(doms.length){ var elig=ord.filter(function(id){ return !(fixos&&fixos[id]&&fixos[id].indexOf(0)>=0); }); elig.forEach(function(id,k){domDe[id]=doms[k%doms.length]; cnt[domDe[id]]++; offs[id].push(domDe[id]);}); }
   ord.forEach(function(id){
     var prev=null;
     sem.forEach(function(w,wi){
@@ -1014,7 +1017,7 @@ function escTentativa(ids,ym,rnd,regs){
       var req=escReq(w.noMes.length,(regs&&regs[id])||2);
       var tem=offs[id].filter(function(d){return w.dias.indexOf(d)>=0;});
       var need=Math.max(0,req-tem.length);
-      var cand=w.noMes.filter(function(d){return escDow(d)!==0;});
+      var cand=w.noMes.filter(function(d){return escDow(d)!==0 && offs[id].indexOf(d)<0;});
       var pick=[];
       if(need>0 && cand.length){
         var best=null,bs=1e9;
@@ -1045,9 +1048,9 @@ function escGerar(colabs,ym,seed){
   var porSetor={}; colabs.forEach(function(c){(porSetor[c.setor||'Geral']=porSetor[c.setor||'Geral']||[]).push(c);});
   var res={ym:ym,folgas:{},domingo:{}};
   Object.keys(porSetor).forEach(function(s,si){
-    var ids=porSetor[s].map(function(c){return c.id;}); var regs={}; porSetor[s].forEach(function(c){regs[c.id]=escRegDias(c.regime);});
+    var ids=porSetor[s].map(function(c){return c.id;}); var regs={}, fixos={}; porSetor[s].forEach(function(c){regs[c.id]=escRegDias(c.regime); fixos[c.id]=escFixos(c.folgaFixa);});
     var rnd=escRand((seed||1)*7919+si*104729), best=null;
-    for(var k=0;k<300;k++){var t=escTentativa(ids,ym,rnd,regs); if(!best||t.cost<best.cost) best=t;}
+    for(var k=0;k<300;k++){var t=escTentativa(ids,ym,rnd,regs,fixos); if(!best||t.cost<best.cost) best=t;}
     ids.forEach(function(id){res.folgas[id]=best.offs[id].slice().sort(); if(best.domDe[id]) res.domingo[id]=best.domDe[id];});
   });
   return res;
@@ -1059,11 +1062,13 @@ function escValidar(colabs,res){
   colabs.forEach(function(c){
     var f=(res.folgas[c.id]||[]).slice().sort();
     var nd=f.filter(function(d){return escDow(d)===0;}).length;
-    if(doms.length && nd!==1) issues.push(c.nome+': '+nd+' domingos de folga (esperado 1)');
+    var fxv=escFixos(c.folgaFixa); var expDom=fxv.indexOf(0)>=0?doms.length:1;
+    if(doms.length && nd!==expDom) issues.push(c.nome+': '+nd+' domingos de folga (esperado '+expDom+')');
     sem.forEach(function(w,i){
       var req=escReq(w.noMes.length,escRegDias(c.regime)); var n=f.filter(function(d){return w.dias.indexOf(d)>=0;}).length;
-      var temDom=f.some(function(d){return escDow(d)===0&&w.dias.indexOf(d)>=0;});
-      var exp=Math.max(req,temDom?1:0);
+      var fN=w.noMes.filter(function(d){return fxv.indexOf(escDow(d))>=0;}).length;
+      var domX=(fxv.indexOf(0)<0 && f.some(function(d){return escDow(d)===0&&w.dias.indexOf(d)>=0;}))?1:0;
+      var exp=Math.max(req,fN+domX);
       if(n!==exp) issues.push(c.nome+': semana '+(i+1)+' com '+n+' folga(s) (esperado '+exp+')');
     });
     var run=0,maxRun=0,seen=sem[0].noMes.length===7; dias.forEach(function(d){ if(f.indexOf(d)>=0){ if(seen&&run>maxRun)maxRun=run; run=0; seen=true; } else run++; }); if(sem[sem.length-1].noMes.length===7&&run>maxRun)maxRun=run;
@@ -1090,6 +1095,7 @@ function renderHomeTabEscala(perfil, body){
    +'<div style="margin-bottom:8px"><button class="btn" onclick="escImportarChecklist()" style="background:#1d9e75;color:#fff">Importar colaboradores do Checklist</button></div>'
    +'<div style="margin-bottom:8px"><button class="btn" onclick="escImportar()" style="background:#eee;color:#333">Importar vendedores (últimos 30 dias)</button></div>'
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:8px;background:#f7f7f7;border-radius:10px"><span style="font-size:12px;font-weight:700">Regime de todos:</span><button class="btn" data-r="5x2" onclick="escRegimeTodos(this.dataset.r)" style="background:#1d9e75;color:#fff">Todos 5x2</button><button class="btn" data-r="6x1" onclick="escRegimeTodos(this.dataset.r)" style="background:#eee;color:#333">Todos 6x1</button><button class="btn" data-r="4x3" onclick="escRegimeTodos(this.dataset.r)" style="background:#eee;color:#333">Todos 4x3</button><span style="font-size:11px;color:#888;flex-basis:100%">Ou escolha o regime de cada pessoa no seletor ao lado do nome.</span></div>'
+   +'<div id="esc-fixa" style="margin:8px 0;padding:8px;background:#f7f7f7;border-radius:10px"></div>'
    +'<div id="esc-lista" style="font-size:13px"></div>'
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><button class="btn" onclick="escAcaoGerar()">Gerar escala de folgas</button><button class="btn" onclick="escSalvar()" style="background:#eee;color:#333">Salvar</button><button class="btn" onclick="escPdf()" style="background:#eee;color:#333">Baixar PDF</button></div>'
    +'<div id="esc-msg" style="font-size:12px;margin-top:8px;color:#666"></div>'
@@ -1100,7 +1106,7 @@ async function escCarregar(){
   var slug=slugAtual(); var key=slug+'|'+escSt.ym;
   try{
     var c=await db.ref('gestao_escalas/'+slug+'/colaboradores').once('value'); var cv=c.val()||{};
-    escSt.colabs=Object.keys(cv).map(function(id){var st=cv[id].setor||'Outro'; if(st==='Salão')st='Garçom'; return {id:id,nome:cv[id].nome,setor:st,turno:cv[id].turno||'Dia',regime:cv[id].regime||'5x2'};}).sort(function(a,b){return a.nome.localeCompare(b.nome);});
+    escSt.colabs=Object.keys(cv).map(function(id){var st=cv[id].setor||'Outro'; if(st==='Salão')st='Garçom'; return {id:id,nome:cv[id].nome,setor:st,turno:cv[id].turno||'Dia',regime:cv[id].regime||'5x2',folgaFixa:cv[id].folgaFixa||''};}).sort(function(a,b){return a.nome.localeCompare(b.nome);});
     var m=await db.ref('gestao_escalas/'+slug+'/meses/'+escSt.ym).once('value'); var mv=m.val();
     escSt.res=mv?{ym:escSt.ym,folgas:mv.folgas||{},domingo:mv.domingo||{}}:null;
     Object.keys((escSt.res||{}).folgas||{}).forEach(function(k){if(!Array.isArray(escSt.res.folgas[k]))escSt.res.folgas[k]=Object.values(escSt.res.folgas[k]);});
@@ -1110,10 +1116,11 @@ async function escCarregar(){
 function escMsg(t,err){var m=document.getElementById('esc-msg'); if(m){m.textContent=t;m.style.color=err?'#c0392b':'#666';}}
 function escMudarMes(v){if(!v)return; escSt.ym=v; escCarregar();}
 function escRenderLista(){
+  try{ escRenderFixa(); }catch(e){}
   var el=document.getElementById('esc-lista'); if(!el)return;
   if(!escSt.colabs.length){el.innerHTML='<div style="color:#888">Nenhum colaborador cadastrado.</div>';return;}
   el.innerHTML=escGrupos().map(function(g){
-    return '<div style="margin:6px 0"><b>'+g.setor+' · '+g.turno+'</b> ('+g.lista.length+'): '+g.lista.map(function(c){return '<span style="display:inline-block;background:#f3f3f3;border-radius:12px;padding:3px 8px;margin:2px">'+insEsc(c.nome)+' <select onchange="escSetRegime(\''+c.id+'\',this.value)" title="Regime de folga" style="border:1px solid #ccc;border-radius:6px;font-size:11px;padding:1px 2px;background:#fff">'+['5x2','6x1','4x3'].map(function(r){return '<option'+(c.regime===r?' selected':'')+'>'+r+'</option>';}).join('')+'</select> <a href="#" onclick="escTrocaTurno(\''+c.id+'\');return false" title="Trocar turno" style="text-decoration:none">⇄</a> <a href="#" onclick="escRemColab(\''+c.id+'\');return false" style="color:#c0392b;text-decoration:none">✕</a></span>';}).join('')+'</div>';
+    return '<div style="margin:6px 0"><b>'+g.setor+' · '+g.turno+'</b> ('+g.lista.length+'): '+g.lista.map(function(c){return '<span style="display:inline-block;background:#f3f3f3;border-radius:12px;padding:3px 8px;margin:2px">'+insEsc(c.nome)+(c.folgaFixa?' <span style="font-size:10px;color:#1d9e75" title="Folga fixa">📌'+escFixoRot(c.folgaFixa)+'</span>':'')+' <select onchange="escSetRegime(\''+c.id+'\',this.value)" title="Regime de folga" style="border:1px solid #ccc;border-radius:6px;font-size:11px;padding:1px 2px;background:#fff">'+['5x2','6x1','4x3'].map(function(r){return '<option'+(c.regime===r?' selected':'')+'>'+r+'</option>';}).join('')+'</select> <a href="#" onclick="escTrocaTurno(\''+c.id+'\');return false" title="Trocar turno" style="text-decoration:none">⇄</a> <a href="#" onclick="escRemColab(\''+c.id+'\');return false" style="color:#c0392b;text-decoration:none">✕</a></span>';}).join('')+'</div>';
   }).join('');
 }
 async function escTrocaTurno(id){
@@ -1146,6 +1153,28 @@ async function escImportar(){
     escCarregar();
   }catch(e){escMsg('Erro: '+e.message,true);}
 }
+function escRenderFixa(){
+  var el=document.getElementById('esc-fixa'); if(!el) return;
+  var dn=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], sel=escSt.fxSel||'';
+  var h='<div style="font-size:12px;font-weight:700;margin-bottom:6px">📌 Folga fixa por dia da semana</div>';
+  h+='<select id="esc-fx-colab" onchange="escFixaCarregar(this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px"><option value="">Escolha o colaborador</option>'+escSt.colabs.map(function(c){return '<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+insEsc(c.nome)+'</option>';}).join('')+'</select>';
+  var cur=escFixos((escSt.colabs.filter(function(c){return c.id===sel;})[0]||{}).folgaFixa);
+  h+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0">'+[1,2,3,4,5,6,0].map(function(d){return '<label style="display:flex;align-items:center;gap:3px;background:#fff;border:1px solid #ccc;border-radius:8px;padding:5px 8px;font-size:12px"><input type="checkbox" class="esc-fx-d" value="'+d+'"'+(cur.indexOf(d)>=0?' checked':'')+'>'+dn[d]+'</label>';}).join('')+'</div>';
+  h+='<button class="btn" onclick="escSalvarFixa()">Salvar folga fixa</button> <span style="font-size:11px;color:#888">Deixe todos desmarcados para remover.</span>';
+  var com=escSt.colabs.filter(function(c){return c.folgaFixa;});
+  if(com.length) h+='<div style="margin-top:8px;font-size:12px">'+com.map(function(c){return '<div style="padding:3px 0;border-top:1px dashed #ddd"><b>'+insEsc(c.nome)+'</b>: '+escFixoRot(c.folgaFixa)+' <a href="#" data-id="'+c.id+'" onclick="escFixaCarregar(this.dataset.id);return false" style="margin-left:6px">editar</a></div>';}).join('')+'</div>';
+  el.innerHTML=h;
+}
+function escFixaCarregar(id){ escSt.fxSel=id||''; escRenderFixa(); }
+async function escSalvarFixa(){
+  var id=(document.getElementById('esc-fx-colab')||{}).value; if(!id){ escMsg('Escolha o colaborador.',true); return; }
+  var ds=[].slice.call(document.querySelectorAll('.esc-fx-d')).filter(function(x){return x.checked;}).map(function(x){return Number(x.value);}).sort();
+  if(ds.length>5){ escMsg('No máximo 5 dias fixos por semana.',true); return; }
+  var c=escSt.colabs.filter(function(x){return x.id===id;})[0]; if(!c) return;
+  var val=ds.join(',');
+  try{ await db.ref('gestao_escalas/'+slugAtual()+'/colaboradores/'+id).update({folgaFixa:val||null}); c.folgaFixa=val; escSt.fxSel=''; escRenderLista(); escMsg(val?(c.nome+': folga fixa '+escFixoRot(val)+'. Gere a escala novamente para aplicar.'):(c.nome+': folga fixa removida.')); }
+  catch(e){ escMsg('Erro: '+e.message,true); }
+}
 async function escSetRegime(id,r){
   var c=escSt.colabs.filter(function(x){return x.id===id;})[0]; if(!c)return;
   try{ await db.ref('gestao_escalas/'+slugAtual()+'/colaboradores/'+id).update({regime:r}); c.regime=r; escRenderLista(); escMsg(c.nome+' agora em '+r+'. Gere a escala novamente para aplicar.'); }
@@ -1160,7 +1189,7 @@ async function escRegimeTodos(r){
 function escAcaoGerar(){
   if(!escSt.colabs.length){escMsg('Cadastre colaboradores primeiro.',true);return;}
   if(escSt.res && !confirm('Já existe escala para este mês. Gerar nova e substituir?'))return;
-  escSt.res=escGerar(escSt.colabs.map(function(c){return {id:c.id,nome:c.nome,setor:c.setor+'|'+c.turno,regime:c.regime};}),escSt.ym,Math.floor(Math.random()*1e6)+1);
+  escSt.res=escGerar(escSt.colabs.map(function(c){return {id:c.id,nome:c.nome,setor:c.setor+'|'+c.turno,regime:c.regime,folgaFixa:c.folgaFixa};}),escSt.ym,Math.floor(Math.random()*1e6)+1);
   var iss=escValidar(escSt.colabs,escSt.res);
   escRenderGrade();
   escMsg(iss.length?('Atenção: '+iss.length+' ponto(s) fora da regra. Veja abaixo.'):'Escala gerada e validada. Clique em Salvar para gravar.',iss.length>0);
@@ -1187,7 +1216,7 @@ function escRenderGrade(){
     h+='<table style="border-collapse:collapse;font-size:11px;min-width:100%"><tr><th style="text-align:left;padding:3px 6px;position:sticky;left:0;background:#fff">Nome</th>'+dias.map(function(d){var w=escDow(d);return '<th style="padding:2px 3px;'+(w===0?'background:#fde8d0':'')+'">'+Number(d.slice(8))+'<br><span style="font-weight:400;color:#888">'+ESC_DS[w]+'</span></th>';}).join('')+'<th style="padding:2px 6px">Total</th></tr>';
     l.forEach(function(c){
       var f=escSt.res.folgas[c.id]||[];
-      h+='<tr><td style="padding:3px 6px;white-space:nowrap;position:sticky;left:0;background:#fff">'+insEsc(c.nome)+(c.regime&&c.regime!=='5x2'?' <span style="color:#888;font-size:10px">'+c.regime+'</span>':'')+'</td>'+dias.map(function(d){
+      h+='<tr><td style="padding:3px 6px;white-space:nowrap;position:sticky;left:0;background:#fff">'+insEsc(c.nome)+(c.regime&&c.regime!=='5x2'?' <span style="color:#888;font-size:10px">'+c.regime+'</span>':'')+(c.folgaFixa?' <span title="Folga fixa: '+escFixoRot(c.folgaFixa)+'" style="font-size:10px">📌</span>':'')+'</td>'+dias.map(function(d){
         var on=f.indexOf(d)>=0, w=escDow(d);
         return '<td onclick="escToggle(\''+c.id+'\',\''+d+'\')" style="text-align:center;cursor:pointer;border:1px solid #eee;min-width:20px;'+(on?(w===0?'background:#f39c12;color:#fff;font-weight:700':'background:#1d9e75;color:#fff;font-weight:700'):(w===0?'background:#fff6ea':''))+'">'+(on?(w===0?'D':'F'):'')+'</td>';
       }).join('')+'<td style="text-align:center;font-weight:700">'+f.length+'</td></tr>';
@@ -1239,7 +1268,7 @@ async function escPdf(){
       doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text('ESCALA DE FOLGAS · '+escNome(escSt.ym).toUpperCase(),x,50);
     }
     topo(); var y=80, primeiro=true, pgH=doc.internal.pageSize.getHeight();
-    function legenda(){doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(102,102,96); doc.text('F = folga · D = domingo de folga (vale como 1 das 2 folgas da semana) · Regimes: 5x2 = 2 folgas/semana (padrão) · 6x1 = 1 · 4x3 = 3 · 1 domingo de folga por mês.',M,pgH-16);}
+    function legenda(){doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(102,102,96); doc.text('F = folga · D = domingo de folga (vale como 1 das 2 folgas da semana) · Regimes: 5x2 = 2 folgas/semana (padrão) · 6x1 = 1 · 4x3 = 3 · 1 domingo de folga por mês · * = folga fixa.',M,pgH-16);}
     escGrupos().forEach(function(g){
       var l=g.lista, s=g.setor+' · '+g.turno;
       var hEst=20+19.5+(l.length+1)*12.2+10; if(!primeiro && y+hEst>pgH-34){legenda(); doc.addPage(); topo(); y=80;} primeiro=false;
@@ -1247,7 +1276,7 @@ async function escPdf(){
       doc.setTextColor(26,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(s.toUpperCase()+' · '+l.length+' colaborador(es)',M+10,y+11);
       var head=[['Nome'].concat(dias.map(function(d){return Number(d.slice(8))+'\n'+ESC_DS[escDow(d)];})).concat(['Tot','Dom'])];
       var rows=l.map(function(c){var f=escSt.res.folgas[c.id]||[]; var dm=escSt.res.domingo[c.id];
-        return [c.nome+(c.regime&&c.regime!=='5x2'?' ('+c.regime+')':'')].concat(dias.map(function(d){return f.indexOf(d)>=0?(escDow(d)===0?'D':'F'):'';})).concat([String(f.length),dm?dm.slice(8)+'/'+dm.slice(5,7):'-']);});
+        return [c.nome+(c.regime&&c.regime!=='5x2'?' ('+c.regime+')':'')+(c.folgaFixa?' *':'')].concat(dias.map(function(d){return f.indexOf(d)>=0?(escDow(d)===0?'D':'F'):'';})).concat([String(f.length),dm?dm.slice(8)+'/'+dm.slice(5,7):'-']);});
       var cov=['Folgando'].concat(dias.map(function(d){return String(l.filter(function(c){return (escSt.res.folgas[c.id]||[]).indexOf(d)>=0;}).length);})).concat(['','']);
       rows.push(cov);
       var nd=dias.length, cw=Math.max(11,Math.min(17,(W-2*M-110-60)/nd));
