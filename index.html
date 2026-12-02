@@ -3195,6 +3195,50 @@ function ptDateSimples(d){
 
 /* ================= PONTO / FREQUÊNCIA (checagem automática RHiD) ================= */
 const PONTO_REF = db.ref('gestao_ponto');
+/* ── PONTO: botão "Rodar checagem agora" (pedido atendido pela tarefa do Claude) ── */
+var pontoPed=null, pontoPedOn=false;
+function pontoHora(ts){ var d=new Date(ts); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function pontoPedidoHtml(){
+  pontoPedLigar();
+  setTimeout(pontoPedPintar,60);
+  return '<div class="card" style="margin-bottom:10px"><div style="font-weight:700;font-size:14px;margin-bottom:6px">🔎 Checagem sob demanda</div>'
+   +'<button class="btn-or" id="ponto-pedir-btn" onclick="pontoPedir()">▶ Rodar checagem agora</button>'
+   +'<div id="ponto-pedido-st" style="font-size:12.5px;color:#666;margin-top:8px"></div></div>';
+}
+function pontoPedLigar(){
+  if(pontoPedOn) return; pontoPedOn=true;
+  try{
+    db.ref('gestao_ponto_pedidos/cali').on('value',function(s){
+      var prev=pontoPed&&pontoPed.status; pontoPed=s.val(); pontoPedPintar();
+      var now=pontoPed&&pontoPed.status;
+      if((prev==='pendente'||prev==='rodando')&&(now==='concluido'||now==='erro')){ var sc=document.getElementById('s-ponto'); if(sc&&sc.classList.contains('active')) carregarPonto(); }
+    });
+  }catch(e){ console.warn(e); }
+}
+function pontoPedEmAndamento(){
+  var p=pontoPed; if(!p) return false;
+  if(p.status==='pendente') return Date.now()-(p.pedidoEm||0) < 30*60000;
+  if(p.status==='rodando') return Date.now()-(p.iniciadoEm||p.pedidoEm||0) < 20*60000;
+  return false;
+}
+function pontoPedPintar(){
+  var el=document.getElementById('ponto-pedido-st'), b=document.getElementById('ponto-pedir-btn'); if(!el) return;
+  var p=pontoPed, h='Nenhum pedido ainda.', ocupado=pontoPedEmAndamento();
+  if(p){
+    if(p.status==='pendente') h=ocupado?('⏳ Pedido de '+insEsc(p.por||'')+' enviado às '+pontoHora(p.pedidoEm)+'. O robô atende em alguns minutos (precisa do Claude e do Chrome abertos no computador).'):('⚠️ O pedido das '+pontoHora(p.pedidoEm)+' não foi atendido. Verifique se o Claude e o Chrome estão abertos e peça de novo.');
+    else if(p.status==='rodando') h=ocupado?('🔄 Checagem rodando desde '+pontoHora(p.iniciadoEm||p.pedidoEm)+'…'):('⚠️ A checagem iniciada às '+pontoHora(p.iniciadoEm||p.pedidoEm)+' não terminou. Peça de novo.');
+    else if(p.status==='concluido') h='✅ Última checagem sob demanda concluída às '+pontoHora(p.resultadoEm||p.pedidoEm)+(p.resumo?' — '+insEsc(p.resumo):'');
+    else if(p.status==='erro') h='⚠️ Não foi possível checar ('+pontoHora(p.resultadoEm||p.pedidoEm)+'): '+insEsc(p.erro||'RHiD inacessível');
+  }
+  el.innerHTML=h;
+  if(b){ b.disabled=ocupado; b.style.opacity=ocupado?'.55':'1'; }
+}
+async function pontoPedir(){
+  var perfil=sessionStorage.getItem('perfilAtivo'); if(perfil!=='master'&&perfil!=='gerente') return;
+  if(pontoPedEmAndamento()){ toast('Já existe um pedido em andamento'); return; }
+  try{ await db.ref('gestao_ponto_pedidos/cali').set({status:'pendente',pedidoEm:Date.now(),por:sessionStorage.getItem('gerenteNome')||(perfil==='master'?'Master':'Gerência')}); toast('Pedido enviado ✅'); }
+  catch(e){ toast('Erro: '+e.message); }
+}
 function renderPontoScreen(){
   const perfil=sessionStorage.getItem('perfilAtivo');
   if(perfil!=='master' && perfil!=='gerente'){ goTo('s-unidade'); return; }
@@ -3216,7 +3260,7 @@ function carregarPonto(){
 }
 function renderPontoConteudo(dias, unidade, slug){
   const conteudo=document.getElementById('ponto-conteudo');
-  let html='<div class="empty-msg" style="margin-bottom:10px">Checagem automática todo dia às 02:00, cruzando as marcações do RHiD. Falta de marcação ou intervalo acima de 30min aparecem aqui.</div>';
+  let html=pontoPedidoHtml()+'<div class="empty-msg" style="margin-bottom:10px">Checagem automática todo dia às 02:00, cruzando as marcações do RHiD. Falta de marcação ou intervalo acima de 30min aparecem aqui.</div>';
   if(slug==='texas'){
     html='<div class="empty-msg">Essa checagem automática ainda só está configurada para o Cali Cravings (RHiD dessa unidade). Avise se o Texas usar um RHiD próprio pra estendermos.</div>';
     conteudo.innerHTML=html;
