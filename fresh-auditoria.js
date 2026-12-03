@@ -89,7 +89,7 @@ window.renderHomeTabFresh=function(body){
   '<div><label class="fa-lb">De (mês)</label><select class="fa-in" onchange="FAx.de(this.value)">'+opts(all,FA.de)+'</select></div><div><label class="fa-lb">Até (mês)</label><select class="fa-in" onchange="FAx.ate(this.value)">'+opts(all,FA.ate)+'</select></div></div>'+
   '<div class="fa-row" style="margin-top:10px"><button class="fa-btn g" onclick="FAx.impNotas()">⬆ Importar notas fiscais (xlsx)</button><button class="fa-btn g" onclick="FAx.impVendas()">⬆ Importar vendas por item (xlsx)</button></div>'+
   '<div style="font-size:12px;color:#7a746b;margin-top:8px">Notas: '+nm.length+' mês(es) · Vendas '+LOJAS[FA.loja]+': '+vm.length+' relatório(s) ('+(vm.map(function(m){var x=((FA.vmeta||{})[FA.loja]||{})[m];return m.slice(5)+'/'+m.slice(0,4)}).join('; ')||'nenhum')+') · valores de venda em dólar (USD).</div></div>'+
-  '<div class="fa-k"><div><b>'+FA.rows.length+'</b><span>Itens comprados no período</span></div><div><b>'+comPar+'</b><span>Itens vinculados</span></div><div><b style="color:#b00020">'+(FA.rows.length-comPar)+'</b><span>Sem vínculo</span></div><div><b>'+usd(FA.vendaTotal)+'</b><span>Vendas no período (USD)</span></div></div>'+
+  '<div class="fa-k"><div><b>'+FA.rows.length+'</b><span>Itens comprados no período</span></div><div><b>'+comPar+'</b><span>Itens vinculados</span></div><div><b style="color:#b00020">'+(FA.rows.length-comPar)+'</b><span>Sem vínculo</span></div><div onclick="FAx.verVendas()" style="cursor:pointer;border-color:#1d9e75" title="Clique para ver todos os produtos vendidos"><b>'+usd(FA.vendaTotal)+'</b><span>Vendas no período (USD) · <u>ver produtos</u></span></div></div>'+
   '<div class="fa-card"><div class="fa-row"><div style="flex:2"><label class="fa-lb">Filtrar por nome ou código</label><input class="fa-in" id="fa-q" placeholder="ex.: gerber, cheerios, BC03" value="'+esc(FA.busca)+'" oninput="FAx.busca(this.value)"></div>'+
   '<div style="flex:0 0 auto"><label class="fa-lb">&nbsp;</label><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(FA.somenteSemPar?'checked':'')+' onchange="FAx.semPar(this.checked)"> só sem vínculo</label></div></div>'+
   '<div class="fa-row" style="margin-top:10px"><button class="fa-btn sm g" onclick="FAx.todos(true)">Marcar filtrados</button><button class="fa-btn sm g" onclick="FAx.todos(false)">Limpar marcação</button><button class="fa-btn sm g" onclick="FAx.embLote()">Editar embalagem em lote</button><button class="fa-btn sm" onclick="FAx.selProd()">Selecionar produtos (compra / venda)'+(selCount()||selVCount()?' · '+selCount()+' / '+selVCount():'')+'</button>'+(FA.soSel&&selCount()?'<button class="fa-btn sm g" onclick="FAx.verTodos()">Mostrar todos</button>':'')+
@@ -124,6 +124,25 @@ function histXls(){
   var aoa=[['Item'].concat(H.cols,['Total'])];
   H.l.forEach(function(x){var s=0,r=[x.nome];H.cols.forEach(function(m){var v=x.meses[m];r.push(v==null?'':+v);s+=+v||0});r.push(s);aoa.push(r)});
   var ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Historico '+FA.loja);XLSX.writeFile(wb,'Historico_compras_'+FA.loja+'.xlsx');
+}
+function abrirVendas(){
+  var v=FA.vendTodos||{},usados={};
+  FA.rows.forEach(function(r){if(r.upc)usados[r.upc]=r.cod});
+  var l=Object.keys(v).map(function(u){return v[u]}).sort(function(a,b){return b.t-a.t});
+  var md=document.createElement('div');md.className='fa-md';
+  md.innerHTML='<div style="width:min(900px,100%)"><h3 style="margin:0 0 4px">Produtos vendidos — '+LOJAS[FA.loja]+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Período: '+esc(periodoTxt())+' · valores em dólar (USD) · <span id="vv-n"></span></div><div class="fa-row"><div style="flex:2"><input class="fa-in" id="vv-q" placeholder="filtrar por nome ou código"></div><div style="flex:0 0 auto"><button class="fa-btn sm ok" id="vv-x">Excel</button> <button class="fa-btn sm g" id="vv-c">Fechar</button></div></div><div class="fa-tw" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th style="text-align:right">Qtd vendida</th><th style="text-align:right">Venda (USD)</th><th>Vinculado a</th></tr></thead><tbody id="vv-b"></tbody><tfoot id="vv-f"></tfoot></table></div></div>';
+  document.body.appendChild(md);
+  var $m=function(s){return md.querySelector(s)};
+  function lf(){var q=norm($m('#vv-q').value);return l.filter(function(p){return !q||norm(p.nome+' '+p.upc).indexOf(q)>=0})}
+  function pinta(){var f=lf(),q=0,t=0;f.forEach(function(p){q+=p.q;t+=p.t});
+    $m('#vv-b').innerHTML=f.map(function(p){return '<tr><td><b>'+esc(p.nome)+'</b></td><td>'+esc(p.upc)+'</td><td style="text-align:right">'+num(p.q)+'</td><td style="text-align:right">'+usd(p.t)+'</td><td>'+(usados[p.upc]?'<span class="fa-chip ok">'+esc(usados[p.upc])+'</span>':'<span class="fa-chip">sem vínculo</span>')+'</td></tr>'}).join('')||'<tr><td colspan="5" style="color:#7a746b;padding:12px">Nenhuma venda no período. Importe as vendas ou ajuste o período.</td></tr>';
+    $m('#vv-f').innerHTML='<tr><td colspan="2" style="font-weight:700">Total</td><td style="text-align:right;font-weight:700">'+num(q)+'</td><td style="text-align:right;font-weight:700">'+usd(t)+'</td><td></td></tr>';
+    $m('#vv-n').textContent=f.length+' produto(s)'}
+  $m('#vv-q').oninput=pinta;$m('#vv-c').onclick=function(){md.remove()};
+  $m('#vv-x').onclick=function(){var f=lf();if(!f.length){faToast('Nada para exportar');return}
+    var aoa=[['Produto','Código','Qtd vendida','Venda (USD)','Vinculado a']];f.forEach(function(p){aoa.push([p.nome,p.upc,p.q,p.t,usados[p.upc]||''])});
+    var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},{wch:16},{wch:12},{wch:12},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Vendas');XLSX.writeFile(wb,'Vendas_'+LOJAS[FA.loja].replace(/\s/g,'_')+'_'+periodoTxt().replace(/\s/g,'')+'.xlsx')};
+  pinta();
 }
 function selVCount(){return Object.keys(FA.selV||{}).filter(function(k){return FA.selV[k]}).length}
 function vendasSelHtml(){
@@ -179,7 +198,7 @@ var FAx=window.FAx={
   vinc:function(c){abrirVinculo(c)},
   embTipo:function(c,t){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,t,t==='Unidade'?1:Math.max(1,r?r.unid:1))},
   embQtd:function(c,v){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,r?r.tipo:'Caixa',Math.max(1,Math.round(+v)||1))},
-  embLote:function(){embLote()},selProd:function(){abrirSel()},histXls:function(){histXls()},verTodos:function(){FA.soSel=false;redraw()},
+  embLote:function(){embLote()},selProd:function(){abrirSel()},verVendas:function(){abrirVendas()},histXls:function(){histXls()},verTodos:function(){FA.soSel=false;redraw()},
   pdf:function(){gerarPdf()},xls:function(){gerarXls()},
   lerNotas:function(f){lerNotas(f)},lerVendas:function(f,loja,mes){lerVendas(f,loja,mes)}
 };
