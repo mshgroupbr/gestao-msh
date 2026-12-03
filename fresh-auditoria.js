@@ -169,7 +169,7 @@ var FAx=window.FAx={
   mark:function(c,v){FA.sel[c]=v;redraw()},
   todos:function(v){FA.sel={};if(v)filtradas().forEach(function(r){FA.sel[r.c]=true});redraw()},
   impNotas:function(){abrirArquivo(function(f){lerNotas(f)})},
-  impVendas:function(){abrirArquivo(function(f){pedirMes(f)})},
+  impVendas:function(){perguntaPeriodo()},
   vinc:function(c){abrirVinculo(c)},
   embTipo:function(c,t){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,t,t==='Unidade'?1:Math.max(1,r?r.unid:1))},
   embQtd:function(c,v){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,r?r.tipo:'Caixa',Math.max(1,Math.round(+v)||1))},
@@ -196,6 +196,14 @@ function lerNotas(f){
     var updates={};Object.keys(dados).forEach(function(ym){updates['notas/'+ym]=dados[ym]});
     return FB('').update(updates).then(function(){FA.notas=null;faToast(n+' linhas de notas importadas ('+Object.keys(dados).length+' meses)');renderHomeTabFresh(FA.body)});
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
+}
+function perguntaPeriodo(){
+  var md=document.createElement('div');md.className='fa-md';
+  md.innerHTML='<div><h3 style="margin:0 0 6px">Importar vendas por item</h3><div style="font-size:13px;margin-bottom:8px"><b>De qual mês e ano é o relatório que você vai anexar?</b><br><span style="font-size:12px;color:#7a746b">Responda antes de escolher o arquivo. Valores em dólar (USD). Se já houver vendas desse mês e loja, elas serão substituídas.</span></div><div class="fa-row"><div><label class="fa-lb">Loja</label><select class="fa-in" id="fa-il"><option value="moms"'+(FA.loja==='moms'?' selected':'')+'>Moms Market</option><option value="fresh"'+(FA.loja==='fresh'?' selected':'')+'>Fresh Market</option></select></div><div><label class="fa-lb">Mês e ano</label><input class="fa-in" type="month" id="fa-im" value=""></div></div><div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fa-iok">Escolher arquivo e importar</button><button class="fa-btn g" id="fa-ic">Cancelar</button></div></div>';
+  document.body.appendChild(md);document.getElementById('fa-ic').onclick=function(){md.remove()};
+  document.getElementById('fa-iok').onclick=function(){var loja=document.getElementById('fa-il').value,mes=document.getElementById('fa-im').value;
+    if(!/^\d{4}-\d{2}$/.test(mes)){faToast('Informe o mês e o ano do relatório');return}
+    md.remove();abrirArquivo(function(f){lerVendas(f,loja,mes,{mes:mes})})}
 }
 function pedirMes(f){
   var m=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(f.name),ym=m?m[4]+'-'+m[5]:'';
