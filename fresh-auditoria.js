@@ -1,6 +1,7 @@
 /* Fresh Auditoria — Gestão Master (Moms Market / Fresh Market). Valores de venda em USD. */
 (function(){
-var FA={loja:'moms',de:'',ate:'',busca:'',sel:{},notas:null,vendas:null,mapa:null,rows:[],somenteSemPar:false,carregando:false};
+var FA={loja:'moms',de:'',ate:'',busca:'',sel:{},notas:null,vendas:null,mapa:null,emb:null,rows:[],somenteSemPar:false,carregando:false};
+var TIPOS=['Unidade','Caixa','Fardo','Pacote','Outro'];
 var LOJAS={moms:'Moms Market',fresh:'Fresh Market'};
 var $f=function(s){return document.querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
@@ -22,8 +23,8 @@ var FB=function(p){return db.ref('fresh/'+p)};
 function ymAtual(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function carregar(cb){
   FA.carregando=true;
-  Promise.all([FB('notas').once('value'),FB('vendas').once('value'),FB('mapa').once('value')]).then(function(r){
-    FA.notas=r[0].val()||{};FA.vendas=r[1].val()||{};FA.mapa=r[2].val()||{};FA.carregando=false;cb&&cb();
+  Promise.all([FB('notas').once('value'),FB('vendas').once('value'),FB('mapa').once('value'),FB('embalagem').once('value')]).then(function(r){
+    FA.notas=r[0].val()||{};FA.vendas=r[1].val()||{};FA.mapa=r[2].val()||{};FA.emb=r[3].val()||{};FA.carregando=false;cb&&cb();
   }).catch(function(e){FA.carregando=false;faToast('Erro ao carregar: '+e.message)});
 }
 function mesesNotas(){return Object.keys(FA.notas||{}).sort()}
@@ -46,10 +47,11 @@ function calcular(){
   var vend={};vm.forEach(function(m){var it=vs[m];Object.keys(it).forEach(function(u){var x=it[u];if(!vend[u])vend[u]={upc:u,nome:x.n,q:0,t:0};vend[u].q+=+x.q||0;vend[u].t+=+x.t||0;vend[u].nome=x.n})});
   var usados={};
   Object.keys(acc).forEach(function(c){
-    var a=acc[c];if(!a.q)return;var mp=mapa[c],upc=mp&&mp.upc,unid=mp&&mp.unid?+mp.unid:perPack(a.desc),v=upc&&vend[upc];
+    var a=acc[c];if(!a.q)return;var mp=mapa[c],upc=mp&&mp.upc,eb=(FA.emb||{})[c],def=!!eb,tipo=def?eb.tipo:(perPack(a.desc)>1?'Caixa':'Unidade'),unid=def?(+eb.qtd||1):perPack(a.desc),v=upc&&vend[upc];
+    if(tipo==='Unidade')unid=1;
     if(upc)usados[upc]=1;
     var un=a.q*unid;
-    out.push({c:c,cod:a.cod,desc:a.desc,q:a.q,unid:unid,un:un,mapeado:!!mp,semEq:!!mp&&!mp.upc,upc:upc||'',pn:mp?mp.nome:'',vq:v?v.q:null,vt:v?v.t:null,dif:v?un-v.q:null});
+    out.push({c:c,cod:a.cod,desc:a.desc,q:a.q,tipo:tipo,embDef:def,unid:unid,un:un,mapeado:!!mp,semEq:!!mp&&!mp.upc,upc:upc||'',pn:mp?mp.nome:'',vq:v?v.q:null,vt:v?v.t:null,dif:v?un-v.q:null});
   });
   out.sort(function(x,y){return x.desc.localeCompare(y.desc)});
   FA.rows=out;FA.semItem=Object.keys(vend).filter(function(u){return !usados[u]}).map(function(u){return vend[u]}).sort(function(a,b){return b.t-a.t});
@@ -77,10 +79,10 @@ window.renderHomeTabFresh=function(body){
   '<div class="fa-k"><div><b>'+FA.rows.length+'</b><span>Itens comprados no período</span></div><div><b>'+comPar+'</b><span>Itens vinculados</span></div><div><b style="color:#b00020">'+(FA.rows.length-comPar)+'</b><span>Sem vínculo</span></div><div><b>'+usd(FA.vendaTotal)+'</b><span>Vendas no período (USD)</span></div></div>'+
   '<div class="fa-card"><div class="fa-row"><div style="flex:2"><label class="fa-lb">Filtrar por nome ou código</label><input class="fa-in" id="fa-q" placeholder="ex.: gerber, cheerios, BC03" value="'+esc(FA.busca)+'" oninput="FAx.busca(this.value)"></div>'+
   '<div style="flex:0 0 auto"><label class="fa-lb">&nbsp;</label><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(FA.somenteSemPar?'checked':'')+' onchange="FAx.semPar(this.checked)"> só sem vínculo</label></div></div>'+
-  '<div class="fa-row" style="margin-top:10px"><button class="fa-btn sm g" onclick="FAx.todos(true)">Marcar filtrados</button><button class="fa-btn sm g" onclick="FAx.todos(false)">Limpar marcação</button>'+
+  '<div class="fa-row" style="margin-top:10px"><button class="fa-btn sm g" onclick="FAx.todos(true)">Marcar filtrados</button><button class="fa-btn sm g" onclick="FAx.todos(false)">Limpar marcação</button><button class="fa-btn sm g" onclick="FAx.embLote()">Editar embalagem em lote</button>'+
   '<button class="fa-btn sm ok" onclick="FAx.pdf()">PDF ('+(selCount()||'filtrados')+')</button><button class="fa-btn sm ok" onclick="FAx.xls()">Excel ('+(selCount()||'filtrados')+')</button></div></div>'+
-  '<div class="fa-card"><div class="fa-tw" style="max-height:62vh;overflow:auto"><table class="fa-t"><thead><tr><th></th><th>Cód.</th><th>Item (nota fiscal)</th><th>Qtd nota</th><th>Un./cx</th><th>Unidades</th><th>Produto nas vendas</th><th>Qtd vendida</th><th>Venda (USD)</th><th>Diferença</th><th></th></tr></thead><tbody>'+
-  (lin.map(function(r){return '<tr><td><input type="checkbox" '+(FA.sel[r.c]?'checked':'')+' onchange="FAx.mark(\''+r.c+'\',this.checked)"></td><td>'+esc(r.cod)+'</td><td><b>'+esc(r.desc)+'</b></td><td>'+num(r.q)+'</td><td>'+r.unid+'</td><td>'+num(r.un)+'</td><td>'+(r.semEq?'<span class="fa-chip">sem equivalente</span>':r.mapeado?esc(r.pn):'<span class="fa-chip er">sem vínculo</span>')+'</td><td>'+(r.vq==null?'':num(r.vq))+'</td><td>'+(r.vt==null?'':usd(r.vt))+'</td><td style="color:'+(r.dif>0?'#127455':r.dif<0?'#b00020':'inherit')+'">'+(r.dif==null?'':num(r.dif))+'</td><td><button class="fa-btn sm g" onclick="FAx.vinc(\''+r.c+'\')">'+(r.mapeado?'Editar':'Vincular')+'</button></td></tr>'}).join('')||'<tr><td colspan="11" style="color:#7a746b;padding:14px">Nenhum item. Importe as notas fiscais e as vendas, ou ajuste o filtro.</td></tr>')+
+  '<div class="fa-card"><div class="fa-tw" style="max-height:62vh;overflow:auto"><table class="fa-t"><thead><tr><th></th><th>Cód.</th><th>Item (nota fiscal)</th><th>Qtd na nota</th><th>Comprado em / unidades por embalagem</th><th>Total em unidades</th><th>Produto nas vendas</th><th>Qtd vendida</th><th>Venda (USD)</th><th>Diferença</th><th></th></tr></thead><tbody>'+
+  (lin.map(function(r){return '<tr><td><input type="checkbox" '+(FA.sel[r.c]?'checked':'')+' onchange="FAx.mark(\''+r.c+'\',this.checked)"></td><td>'+esc(r.cod)+'</td><td><b>'+esc(r.desc)+'</b></td><td>'+num(r.q)+'</td><td style="white-space:nowrap"><select class="fa-in" style="padding:5px;width:90px" onchange="FAx.embTipo(\''+r.c+'\',this.value)">'+TIPOS.map(function(t){return '<option'+(t===r.tipo?' selected':'')+'>'+t+'</option>'}).join('')+'</select> <span style="color:#7a746b">×</span> <input class="fa-in" type="number" min="1" style="padding:5px;width:62px" value="'+r.unid+'" '+(r.tipo==='Unidade'?'disabled':'')+' onchange="FAx.embQtd(\''+r.c+'\',this.value)">'+(r.embDef?'':' <span class="fa-chip wn" title="Definido automaticamente pela descrição. Confira.">auto</span>')+'</td><td><b>'+num(r.un)+'</b></td><td>'+(r.semEq?'<span class="fa-chip">sem equivalente</span>':r.mapeado?esc(r.pn):'<span class="fa-chip er">sem vínculo</span>')+'</td><td>'+(r.vq==null?'':num(r.vq))+'</td><td>'+(r.vt==null?'':usd(r.vt))+'</td><td style="color:'+(r.dif>0?'#127455':r.dif<0?'#b00020':'inherit')+'">'+(r.dif==null?'':num(r.dif))+'</td><td><button class="fa-btn sm g" onclick="FAx.vinc(\''+r.c+'\')">'+(r.mapeado?'Editar':'Vincular')+'</button></td></tr>'}).join('')||'<tr><td colspan="11" style="color:#7a746b;padding:14px">Nenhum item. Importe as notas fiscais e as vendas, ou ajuste o filtro.</td></tr>')+
   '</tbody><tfoot><tr><td colspan="8" style="font-weight:700;padding:8px 5px">Total dos itens listados</td><td style="font-weight:700">'+usd(somaUsd)+'</td><td style="font-weight:700">'+num(somaDif)+'</td><td></td></tr></tfoot></table></div>'+
   '<div style="font-size:11.5px;color:#7a746b;margin-top:8px">Diferença = unidades na nota − unidades vendidas (positiva: entrou mais do que vendeu; negativa: vendeu mais do que a nota mostra). Um período curto não considera estoque inicial e final.</div></div>'+
   '<div class="fa-card"><b>Vendas sem item na nota ('+FA.semItem.length+')</b><div class="fa-tw" style="max-height:34vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th>Qtd vendida</th><th>Venda (USD)</th></tr></thead><tbody>'+
@@ -88,7 +90,7 @@ window.renderHomeTabFresh=function(body){
   var q=$f('#fa-q');if(q&&document.activeElement&&document.activeElement.id==='fa-q'){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 };
 function selCount(){return Object.keys(FA.sel).filter(function(k){return FA.sel[k]}).length}
-function redraw(){if(FA.body){var q=$f('#fa-q'),foc=q&&document.activeElement===q;renderHomeTabFresh(FA.body);if(foc){q=$f('#fa-q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}}}
+function redraw(){if(FA.body){var q=$f('#fa-q'),foc=q&&document.activeElement===q,tw=FA.body.querySelector('.fa-tw'),st=tw?tw.scrollTop:0;renderHomeTabFresh(FA.body);var t2=FA.body.querySelector('.fa-tw');if(t2)t2.scrollTop=st;if(foc){q=$f('#fa-q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}}}
 
 /* ---- ações ---- */
 function linhasExport(){var s=selCount();var l=s?FA.rows.filter(function(r){return FA.sel[r.c]}):filtradas();return l}
@@ -100,6 +102,9 @@ var FAx=window.FAx={
   impNotas:function(){abrirArquivo(function(f){lerNotas(f)})},
   impVendas:function(){abrirArquivo(function(f){pedirMes(f)})},
   vinc:function(c){abrirVinculo(c)},
+  embTipo:function(c,t){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,t,t==='Unidade'?1:Math.max(1,r?r.unid:1))},
+  embQtd:function(c,v){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,r?r.tipo:'Caixa',Math.max(1,Math.round(+v)||1))},
+  embLote:function(){embLote()},
   pdf:function(){gerarPdf()},xls:function(){gerarXls()},
   lerNotas:function(f){lerNotas(f)},lerVendas:function(f,loja,mes){lerVendas(f,loja,mes)}
 };
@@ -141,6 +146,18 @@ function lerVendas(f,loja,mes){
     return FB('vendas/'+loja+'/'+mes).set(o).then(function(){FA.vendas=null;FA.loja=loja;faToast(n+' produtos importados · '+usd(tot)+' ('+LOJAS[loja]+', '+mes+')');renderHomeTabFresh(FA.body)});
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
 }
+function salvaEmb(c,tipo,qtd){
+  var o={tipo:tipo,qtd:tipo==='Unidade'?1:qtd};FA.emb=FA.emb||{};FA.emb[c]=o;FB('embalagem/'+c).set(o).catch(function(e){faToast('Erro ao salvar: '+e.message)});redraw();
+}
+function embLote(){
+  var l=linhasExport();if(!l.length){faToast('Nenhum item na lista');return}
+  var md=document.createElement('div');md.className='fa-md';
+  md.innerHTML='<div><h3 style="margin:0 0 6px">Editar embalagem em lote</h3><div style="font-size:13px;margin-bottom:8px">Vale para <b>'+l.length+'</b> item(ns) '+(selCount()?'marcados':'da lista filtrada')+'. A venda é sempre em unidade: informe quantas unidades vêm em cada embalagem.</div><div class="fa-row"><div><label class="fa-lb">Comprado em</label><select class="fa-in" id="fe-t">'+TIPOS.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select></div><div><label class="fa-lb">Unidades por embalagem</label><input class="fa-in" id="fe-q" type="number" min="1" value="1"></div></div><div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fe-ok">Aplicar</button><button class="fa-btn g" id="fe-c">Cancelar</button></div></div>';
+  document.body.appendChild(md);
+  md.querySelector('#fe-c').onclick=function(){md.remove()};
+  md.querySelector('#fe-ok').onclick=function(){var t=md.querySelector('#fe-t').value,q=Math.max(1,Math.round(+md.querySelector('#fe-q').value)||1),u={};l.forEach(function(r){var o={tipo:t,qtd:t==='Unidade'?1:q};u[r.c]=o;(FA.emb=FA.emb||{})[r.c]=o});
+    FB('embalagem').update(u).then(function(){md.remove();faToast(l.length+' item(ns) atualizados');redraw()})}
+}
 /* ---- vincular item da nota a produto das vendas ---- */
 function produtosVendas(){var vs=(FA.vendas||{})[FA.loja]||{},o={};Object.keys(vs).forEach(function(m){Object.keys(vs[m]).forEach(function(u){var x=vs[m][u];if(!o[u])o[u]={upc:u,nome:x.n,q:0,t:0};o[u].q+=+x.q||0;o[u].t+=+x.t||0;o[u].nome=x.n})});return Object.keys(o).map(function(u){return o[u]})}
 function abrirVinculo(c){
@@ -148,7 +165,7 @@ function abrirVinculo(c){
   var prods=produtosVendas(),atual=((FA.mapa||{})[FA.loja]||{})[c]||{};
   var md=document.createElement('div');md.className='fa-md';
   md.innerHTML='<div><h3 style="margin:0 0 4px">Vincular item</h3><div style="font-size:13px"><b>'+esc(r.cod)+'</b> — '+esc(r.desc)+'</div><div style="font-size:12px;color:#7a746b;margin:4px 0 8px">Escolha o produto das vendas que corresponde a este item da nota.</div>'+
-  '<div class="fa-row"><div style="flex:2"><label class="fa-lb">Buscar produto nas vendas</label><input class="fa-in" id="fv-q" placeholder="digite parte do nome" value=""></div><div><label class="fa-lb">Unidades por caixa</label><input class="fa-in" id="fv-u" type="number" min="1" value="'+(atual.unid||r.unid)+'"></div></div>'+
+  '<div class="fa-row"><div style="flex:2"><label class="fa-lb">Buscar produto nas vendas</label><input class="fa-in" id="fv-q" placeholder="digite parte do nome" value=""></div></div>'+
   '<div id="fv-l" style="max-height:34vh;overflow:auto;margin-top:8px;border:1px solid #eee;border-radius:10px"></div>'+
   '<div class="fa-row" style="margin-top:12px"><button class="fa-btn g" id="fv-se">Sem equivalente nas vendas</button>'+(atual.upc!=null?'<button class="fa-btn g" id="fv-rm">Remover vínculo</button>':'')+'<button class="fa-btn g" id="fv-c">Fechar</button></div></div>';
   document.body.appendChild(md);
@@ -157,8 +174,8 @@ function abrirVinculo(c){
     lista.innerHTML=l.map(function(x){var sel=atual.upc===x.p.upc;return '<div data-u="'+esc(x.p.upc)+'" style="padding:8px 10px;border-bottom:1px solid #f1f1f1;cursor:pointer;display:flex;justify-content:space-between;gap:8px'+(sel?';background:#eef8f3':'')+'"><span>'+esc(x.p.nome)+'<br><span style="font-size:11px;color:#7a746b">'+esc(x.p.upc)+'</span></span><span style="font-size:11px;color:#7a746b;white-space:nowrap">'+num(x.p.q)+' un · '+usd(x.p.t)+(t?'':' · '+Math.round(Math.min(x.s,1)*100)+'%')+'</span></div>'}).join('')||'<div style="padding:12px;color:#7a746b;font-size:13px">'+(prods.length?'Nenhum produto parecido. Digite parte do nome.':'Importe as vendas desta loja primeiro.')+'</div>'}
   pinta();q.oninput=pinta;
   function salvar(o){FB('mapa/'+FA.loja+'/'+c).set(o).then(function(){((FA.mapa=FA.mapa||{})[FA.loja]=FA.mapa[FA.loja]||{})[c]=o;md.remove();renderHomeTabFresh(FA.body)})}
-  lista.onclick=function(e){var d=e.target.closest('[data-u]');if(!d)return;var u=d.getAttribute('data-u'),p=prods.filter(function(x){return x.upc===u})[0];salvar({upc:u,nome:p.nome,unid:Math.max(1,+md.querySelector('#fv-u').value||1)})};
-  md.querySelector('#fv-se').onclick=function(){salvar({upc:'',nome:'',unid:Math.max(1,+md.querySelector('#fv-u').value||1)})};
+  lista.onclick=function(e){var d=e.target.closest('[data-u]');if(!d)return;var u=d.getAttribute('data-u'),p=prods.filter(function(x){return x.upc===u})[0];salvar({upc:u,nome:p.nome})};
+  md.querySelector('#fv-se').onclick=function(){salvar({upc:'',nome:''})};
   var rm=md.querySelector('#fv-rm');if(rm)rm.onclick=function(){FB('mapa/'+FA.loja+'/'+c).remove().then(function(){delete FA.mapa[FA.loja][c];md.remove();renderHomeTabFresh(FA.body)})};
   md.querySelector('#fv-c').onclick=function(){md.remove()};
 }
@@ -166,16 +183,16 @@ function abrirVinculo(c){
 function periodoTxt(){return (FA.de||(FA.nm&&FA.nm[0])||'início')+' a '+(FA.ate||(FA.nm&&FA.nm[FA.nm.length-1])||'fim')}
 function gerarXls(){
   var l=linhasExport();if(!l.length){faToast('Nada para exportar');return}
-  var aoa=[['Fresh Auditoria — '+LOJAS[FA.loja],'Período: '+periodoTxt(),'Vendas em USD'],[],['Código','Item (nota fiscal)','Qtd nota','Un. por caixa','Unidades na nota','Produto nas vendas','Código de barras','Qtd vendida','Venda (USD)','Diferença (unid.)']];
-  l.forEach(function(r){aoa.push([r.cod,r.desc,r.q,r.unid,r.un,r.semEq?'(sem equivalente)':r.pn,r.upc,r.vq==null?'':r.vq,r.vt==null?'':r.vt,r.dif==null?'':r.dif])});
-  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:42},{wch:9},{wch:10},{wch:14},{wch:38},{wch:16},{wch:11},{wch:12},{wch:14}];
+  var aoa=[['Fresh Auditoria — '+LOJAS[FA.loja],'Período: '+periodoTxt(),'Vendas em USD'],[],['Código','Item (nota fiscal)','Qtd na nota','Comprado em','Unid. por embalagem','Total em unidades','Produto nas vendas','Código de barras','Qtd vendida','Venda (USD)','Diferença (unid.)']];
+  l.forEach(function(r){aoa.push([r.cod,r.desc,r.q,r.tipo,r.unid,r.un,r.semEq?'(sem equivalente)':r.pn,r.upc,r.vq==null?'':r.vq,r.vt==null?'':r.vt,r.dif==null?'':r.dif])});
+  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:42},{wch:9},{wch:11},{wch:12},{wch:14},{wch:38},{wch:16},{wch:11},{wch:12},{wch:14}];
   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Itens');XLSX.writeFile(wb,'Fresh_Auditoria_'+LOJAS[FA.loja].replace(/\s/g,'_')+'_'+(FA.de||'todos')+'.xlsx');
 }
 function gerarPdf(){
   var l=linhasExport();if(!l.length){faToast('Nada para exportar');return}
   var doc=new jspdf.jsPDF('l','mm','a4');doc.setFontSize(15);doc.text('Fresh Auditoria — '+LOJAS[FA.loja],14,14);doc.setFontSize(9);doc.text('Período: '+periodoTxt()+'   ·   Vendas em dólar (USD)   ·   '+l.length+' item(ns)',14,20);
   var tv=l.reduce(function(s,r){return s+(r.vt||0)},0),td=l.reduce(function(s,r){return s+(r.dif||0)},0);
-  doc.autoTable({startY:25,head:[['Cód.','Item (nota fiscal)','Qtd nota','Un./cx','Unid. nota','Produto nas vendas','Qtd vend.','Venda (USD)','Diferença']],body:l.map(function(r){return [r.cod,r.desc,num(r.q),r.unid,num(r.un),r.semEq?'(sem equivalente)':(r.pn||'— sem vínculo —'),r.vq==null?'':num(r.vq),r.vt==null?'':usd(r.vt),r.dif==null?'':num(r.dif)]}),
+  doc.autoTable({startY:25,head:[['Cód.','Item (nota fiscal)','Qtd nota','Embalagem','Unid. total','Produto nas vendas','Qtd vend.','Venda (USD)','Diferença']],body:l.map(function(r){return [r.cod,r.desc,num(r.q),r.tipo+(r.tipo==='Unidade'?'':' × '+r.unid),num(r.un),r.semEq?'(sem equivalente)':(r.pn||'— sem vínculo —'),r.vq==null?'':num(r.vq),r.vt==null?'':usd(r.vt),r.dif==null?'':num(r.dif)]}),
     foot:[['','Total','','','','','',usd(tv),num(td)]],styles:{fontSize:7.5,cellPadding:1.5},headStyles:{fillColor:[27,26,25]},footStyles:{fillColor:[240,236,228],textColor:20},columnStyles:{0:{cellWidth:16},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{halign:'right'}}});
   doc.save('Fresh_Auditoria_'+LOJAS[FA.loja].replace(/\s/g,'_')+'_'+(FA.de||'todos')+'.pdf');
 }
