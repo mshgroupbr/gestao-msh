@@ -29,7 +29,7 @@ function carregar(cb){
 }
 function mesesNotas(){return Object.keys(FA.notas||{}).sort()}
 function mesesVendas(){return Object.keys((FA.vendas||{})[FA.loja]||{}).sort()}
-var CATS={BF:[1,'Papinhas / Baby food'],BC:[1,'Papinhas / Baby food'],FM:[1,'Papinhas / Baby food'],CL:[2,'Cereais e aveia'],HC:[2,'Cereais e aveia'],BN:[3,'Feijões e grãos'],WG:[4,'Tortilhas e pães'],PB:[5,'Pasta de amendoim'],TC:[6,'Enlatados (atum, sardinha, salmão)'],CF:[7,'Frutas em porção'],CJ:[8,'Sucos'],ML:[9,'Laticínios'],CH:[9,'Laticínios'],FF:[10,'Congelados'],FJ:[10,'Congelados'],NF:[11,'Água'],WS:[11,'Água']};
+var CATS={BF:[1,'Papinhas / Baby food'],BC:[1,'Papinhas / Baby food'],FM:[1,'Papinhas / Baby food'],CL:[2,'Cereais e aveia'],HC:[2,'Cereais e aveia'],BN:[3,'Feijões e grãos'],WG:[4,'Tortilhas e pães'],PB:[5,'Pasta de amendoim'],TC:[6,'Enlatados (atum, sardinha, salmão)'],CF:[7,'Frutas em porção'],CJ:[8,'Sucos'],ML:[9,'Laticínios'],CH:[9,'Laticínios'],FF:[10,'Congelados'],FJ:[10,'Congelados'],NF:[11,'Água'],WS:[11,'Água'],H:[12,'Histórico de compras (planilha) — laticínios, ovos e outros']};
 function pre(c){var m=/^[A-Za-z]+/.exec(c||'');return m?m[0].toUpperCase():'~'}
 function catOf(c){var x=CATS[pre(c)];return x?{o:x[0],n:x[1]}:{o:99,n:'Outros'}}
 function perPack(d){var m=/(\d+)\s*\/\s*CS/i.exec(d||'');return m?+m[1]:1}
@@ -47,6 +47,9 @@ function calcular(){
   var nm=mesesNotas().filter(function(m){return (!de||m>=de)&&(!ate||m<=ate)}),vm=Object.keys(vs).filter(function(m){return (!de||m>=de)&&(!ate||m<=ate)});
   var acc={};
   nm.forEach(function(m){var it=FA.notas[m];Object.keys(it).forEach(function(c){var x=it[c],q=+x[FA.loja]||0;if(!acc[c])acc[c]={cod:x.cod||c,desc:x.desc,q:0};acc[c].q+=q;acc[c].desc=x.desc})});
+  var hh=((FA.hist||{})[FA.loja])||{};
+  Object.keys(hh).forEach(function(k){var x=hh[k],q=0;Object.keys(x.meses||{}).forEach(function(m){if((!de||m>=de)&&(!ate||m<=ate))q+=+x.meses[m]||0});
+    acc['H_'+k]={cod:'H'+String(x.ordem||0).padStart(2,'0'),desc:x.nome,q:q,hist:true}});
   var vend={};vm.forEach(function(m){var it=vs[m];Object.keys(it).forEach(function(u){var x=it[u];if(!vend[u])vend[u]={upc:u,nome:x.n,q:0,t:0};vend[u].q+=+x.q||0;vend[u].t+=+x.t||0;vend[u].nome=x.n})});
   var usados={};
   Object.keys(acc).forEach(function(c){
