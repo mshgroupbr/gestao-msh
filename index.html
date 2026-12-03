@@ -859,7 +859,7 @@ function loginGerente(){
 let homeTabAtual='visao';
 function homeTabsDisponiveis(perfil){
 return perfil==='master'
-? [['visao','Visão geral'],['vendas','Vendas'],['vendedores','Vendedores'],['relatorios','Relatórios'],['insumos','Insumos'],['escala','Escala'],['custos','Custos'],['equipe','Equipe'],['checklist','Checklist'],['aovivo','Ao vivo']]
+? [['visao','Visão geral'],['vendas','Vendas'],['vendedores','Vendedores'],['relatorios','Relatórios'],['insumos','Insumos'],['escala','Escala'],['custos','Custos'],['equipe','Equipe'],['checklist','Checklist'],['fresh','Fresh Auditoria'],['aovivo','Ao vivo']]
 : [['visao','Visão geral'],['vendas','Vendas'],['vendedores','Vendedores'],['escala','Escala'],['equipe','Equipe'],['checklist','Checklist'],['aovivo','Ao vivo']];
 }
 function renderHomeTabsBar(perfil){
@@ -887,6 +887,7 @@ function renderHomeTabConteudo(perfil){
   if(homeTabAtual==='custos' && perfil==='master') return renderHomeTabCustos(body);
   if(homeTabAtual==='equipe') return renderHomeTabEquipe(perfil, body);
 if(homeTabAtual==='checklist') return renderHomeTabChecklist(perfil, body);
+  if(homeTabAtual==='fresh' && perfil==='master' && typeof renderHomeTabFresh==='function') return renderHomeTabFresh(body);
   if(homeTabAtual==='aovivo') return renderHomeTabAoVivo(body);
   return renderHomeTabVisao(perfil, body);
 }
@@ -5324,6 +5325,7 @@ function manRelExcel(){
   try{ SIDE_MASTER.splice(1,0,['s-manut','🛠️','Manutenção']); SIDE_GERENTE.splice(1,0,['s-manut','🛠️','Manutenção']); }catch(e){}
 })();
 </script>
+<script src="fresh-auditoria.js?v=1"></script>
 </body>
 </html>
 
