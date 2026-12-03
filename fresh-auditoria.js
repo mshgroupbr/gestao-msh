@@ -23,10 +23,12 @@ var FB=function(p){return db.ref('fresh/'+p)};
 function ymAtual(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function carregar(cb){
   FA.carregando=true;
-  Promise.all([FB('notas').once('value'),FB('vendas').once('value'),FB('mapa').once('value'),FB('embalagem').once('value'),FB('historico').once('value')]).then(function(r){
+  Promise.all([FB('notas').once('value'),FB('vendas').once('value'),FB('mapa').once('value'),FB('embalagem').once('value'),FB('historico').once('value'),FB('vendasMeta').once('value')]).then(function(r){
+    FA.vmeta=r[5].val()||{};
     FA.notas=r[0].val()||{};FA.vendas=r[1].val()||{};FA.mapa=r[2].val()||{};FA.emb=r[3].val()||{};FA.hist=r[4].val()||{};FA.carregando=false;cb&&cb();
   }).catch(function(e){FA.carregando=false;faToast('Erro ao carregar: '+e.message)});
 }
+function fdBR(d){var p=String(d||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d}
 function mesesNotas(){return Object.keys(FA.notas||{}).sort()}
 function mesesVendas(){return Object.keys((FA.vendas||{})[FA.loja]||{}).sort()}
 var CATS={BF:[1,'Papinhas / Baby food'],BC:[1,'Papinhas / Baby food'],FM:[1,'Papinhas / Baby food'],CL:[2,'Cereais e aveia'],HC:[2,'Cereais e aveia'],BN:[3,'Feijões e grãos'],WG:[4,'Tortilhas e pães'],PB:[5,'Pasta de amendoim'],TC:[6,'Enlatados (atum, sardinha, salmão)'],CF:[7,'Frutas em porção'],CJ:[8,'Sucos'],ML:[9,'Laticínios'],CH:[9,'Laticínios'],FF:[10,'Congelados'],FJ:[10,'Congelados'],NF:[11,'Água'],WS:[11,'Água'],H:[12,'Histórico de compras (planilha) — laticínios, ovos e outros']};
@@ -81,7 +83,7 @@ window.renderHomeTabFresh=function(body){
   '<div class="fa-card"><div class="fa-row"><div><label class="fa-lb">Loja</label><select class="fa-in" onchange="FAx.loja(this.value)"><option value="moms"'+(FA.loja==='moms'?' selected':'')+'>Moms Market</option><option value="fresh"'+(FA.loja==='fresh'?' selected':'')+'>Fresh Market</option></select></div>'+
   '<div><label class="fa-lb">De (mês)</label><select class="fa-in" onchange="FAx.de(this.value)">'+opts(all,FA.de)+'</select></div><div><label class="fa-lb">Até (mês)</label><select class="fa-in" onchange="FAx.ate(this.value)">'+opts(all,FA.ate)+'</select></div></div>'+
   '<div class="fa-row" style="margin-top:10px"><button class="fa-btn g" onclick="FAx.impNotas()">⬆ Importar notas fiscais (xlsx)</button><button class="fa-btn g" onclick="FAx.impVendas()">⬆ Importar vendas por item (xlsx)</button></div>'+
-  '<div style="font-size:12px;color:#7a746b;margin-top:8px">Notas: '+nm.length+' mês(es) · Vendas '+LOJAS[FA.loja]+': '+vm.length+' mês(es) ('+(vm.join(', ')||'nenhum')+') · valores de venda em dólar (USD).</div></div>'+
+  '<div style="font-size:12px;color:#7a746b;margin-top:8px">Notas: '+nm.length+' mês(es) · Vendas '+LOJAS[FA.loja]+': '+vm.length+' relatório(s) ('+(vm.map(function(m){var x=((FA.vmeta||{})[FA.loja]||{})[m];return m.slice(5)+'/'+m.slice(0,4)}).join('; ')||'nenhum')+') · valores de venda em dólar (USD).</div></div>'+
   '<div class="fa-k"><div><b>'+FA.rows.length+'</b><span>Itens comprados no período</span></div><div><b>'+comPar+'</b><span>Itens vinculados</span></div><div><b style="color:#b00020">'+(FA.rows.length-comPar)+'</b><span>Sem vínculo</span></div><div><b>'+usd(FA.vendaTotal)+'</b><span>Vendas no período (USD)</span></div></div>'+
   '<div class="fa-card"><div class="fa-row"><div style="flex:2"><label class="fa-lb">Filtrar por nome ou código</label><input class="fa-in" id="fa-q" placeholder="ex.: gerber, cheerios, BC03" value="'+esc(FA.busca)+'" oninput="FAx.busca(this.value)"></div>'+
   '<div style="flex:0 0 auto"><label class="fa-lb">&nbsp;</label><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(FA.somenteSemPar?'checked':'')+' onchange="FAx.semPar(this.checked)"> só sem vínculo</label></div></div>'+
@@ -196,12 +198,24 @@ function lerNotas(f){
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
 }
 function pedirMes(f){
-  var m=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(f.name),ym=m?m[4]+'-'+m[5]:ymAtual();
-  var md=document.createElement('div');md.className='fa-md';md.innerHTML='<div><h3 style="margin:0 0 6px">Importar vendas — '+esc(f.name)+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Valores em dólar (USD). Se já houver vendas desse mês e loja, elas serão substituídas.</div><div class="fa-row"><div><label class="fa-lb">Loja</label><select class="fa-in" id="fa-il"><option value="moms"'+(FA.loja==='moms'?' selected':'')+'>Moms Market</option><option value="fresh"'+(FA.loja==='fresh'?' selected':'')+'>Fresh Market</option></select></div><div><label class="fa-lb">Mês das vendas</label><input class="fa-in" type="month" id="fa-im" value="'+ym+'"></div></div><div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fa-iok">Importar</button><button class="fa-btn g" id="fa-ic">Cancelar</button></div></div>';
+  var m=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(f.name),ym=m?m[4]+'-'+m[5]:'';
+  var md=document.createElement('div');md.className='fa-md';
+  md.innerHTML='<div><h3 style="margin:0 0 6px">Importar vendas — '+esc(f.name)+'</h3><div style="font-size:13px;margin-bottom:8px"><b>De qual mês e ano é este relatório de vendas?</b><br><span style="font-size:12px;color:#7a746b">'+(m?'Sugeri pelo nome do arquivo — confira. ':'')+'Valores em dólar (USD). Se já houver vendas desse mês e loja, elas serão substituídas.</span></div><div class="fa-row"><div><label class="fa-lb">Loja</label><select class="fa-in" id="fa-il"><option value="moms"'+(FA.loja==='moms'?' selected':'')+'>Moms Market</option><option value="fresh"'+(FA.loja==='fresh'?' selected':'')+'>Fresh Market</option></select></div><div><label class="fa-lb">Mês e ano</label><input class="fa-in" type="month" id="fa-im" value="'+ym+'"></div></div><div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fa-iok">Importar</button><button class="fa-btn g" id="fa-ic">Cancelar</button></div></div>';
   document.body.appendChild(md);document.getElementById('fa-ic').onclick=function(){md.remove()};
-  document.getElementById('fa-iok').onclick=function(){var loja=document.getElementById('fa-il').value,mes=document.getElementById('fa-im').value;md.remove();if(!mes){faToast('Informe o mês');return}lerVendas(f,loja,mes)}
+  document.getElementById('fa-iok').onclick=function(){var loja=document.getElementById('fa-il').value,mes=document.getElementById('fa-im').value;if(!/^\d{4}-\d{2}$/.test(mes)){faToast('Informe o mês e o ano do relatório');return}md.remove();lerVendas(f,loja,mes,{mes:mes})}
 }
-function lerVendas(f,loja,mes){
+function pedirMesOld(f){
+  var m=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(f.name),d1=m?m[1]+'-'+m[2]+'-'+m[3]:'',d2=m?m[4]+'-'+m[5]+'-'+m[6]:'';
+  var md=document.createElement('div');md.className='fa-md';md.innerHTML='<div><h3 style="margin:0 0 6px">Importar vendas — '+esc(f.name)+'</h3><div style="font-size:13px;margin-bottom:8px"><b>De qual período é este relatório de vendas?</b><br><span style="font-size:12px;color:#7a746b">Informe a data inicial e a final do relatório'+(m?' (sugeri pelo nome do arquivo — confira)':'')+'. Valores em dólar (USD).</span></div><div class="fa-row"><div><label class="fa-lb">Loja</label><select class="fa-in" id="fa-il"><option value="moms"'+(FA.loja==='moms'?' selected':'')+'>Moms Market</option><option value="fresh"'+(FA.loja==='fresh'?' selected':'')+'>Fresh Market</option></select></div><div><label class="fa-lb">Data inicial</label><input class="fa-in" type="date" id="fa-id1" value="'+d1+'"></div><div><label class="fa-lb">Data final</label><input class="fa-in" type="date" id="fa-id2" value="'+d2+'"></div></div><div id="fa-iinfo" style="font-size:12px;color:#7a746b;margin-top:8px">O relatório será guardado no mês da data final. Se já houver vendas desse mês e loja, elas serão substituídas.</div><div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fa-iok">Importar</button><button class="fa-btn g" id="fa-ic">Cancelar</button></div></div>';
+  document.body.appendChild(md);document.getElementById('fa-ic').onclick=function(){md.remove()};
+  document.getElementById('fa-iok').onclick=function(){var loja=document.getElementById('fa-il').value,a=document.getElementById('fa-id1').value,b=document.getElementById('fa-id2').value;
+    if(!a||!b){faToast('Informe a data inicial e a data final do relatório');return}
+    if(b<a){faToast('A data final não pode ser anterior à inicial');return}
+    var dias=Math.round((new Date(b)-new Date(a))/864e5)+1;
+    if(dias>62&&!confirm('O período informado tem '+dias+' dias e será guardado como um único mês ('+b.slice(0,7)+'). Continuar?'))return;
+    md.remove();lerVendas(f,loja,b.slice(0,7),{de:a,ate:b})}
+}
+function lerVendas(f,loja,mes,per){
   lerPlanilha(f).then(function(wb){
     var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null}),h=-1;
     for(var i=0;i<rows.length;i++)if(String(rows[i][1]||'').toLowerCase()==='name'||String(rows[i][0]||'').toLowerCase()==='product id'){h=i;break}
@@ -210,7 +224,8 @@ function lerVendas(f,loja,mes){
     var cI=ix('product id'),cN=ix('name'),cC=ix('product code'),cP=ix('price'),cQ=ix('quantity sold'),cT=ix('total sold'),o={},n=0,tot=0;
     for(var j=h+1;j<rows.length;j++){var r=rows[j];if(!r[cN])continue;var up=String(r[cC]==null?'':r[cC]).trim()||('id'+r[cI]);var k=key(up);
       var q=+r[cQ]||0,t=+r[cT]||0;if(o[k]){o[k].q+=q;o[k].t+=t}else o[k]={n:String(r[cN]).trim(),id:r[cI]==null?0:Math.round(r[cI]),p:+r[cP]||0,q:q,t:t};n++;tot+=t}
-    return FB('vendas/'+loja+'/'+mes).set(o).then(function(){FA.vendas=null;FA.loja=loja;faToast(n+' produtos importados · '+usd(tot)+' ('+LOJAS[loja]+', '+mes+')');renderHomeTabFresh(FA.body)});
+    var meta=per?FB('vendasMeta/'+loja+'/'+mes).set({mes:mes,arquivo:f.name,em:Date.now()}):Promise.resolve();
+    return meta.then(function(){return FB('vendas/'+loja+'/'+mes).set(o)}).then(function(){FA.notas=null;FA.loja=loja;faToast(n+' produtos importados · '+usd(tot)+' ('+LOJAS[loja]+', '+mes+')');renderHomeTabFresh(FA.body)});
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
 }
 function salvaEmb(c,tipo,qtd){
