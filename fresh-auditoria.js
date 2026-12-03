@@ -112,6 +112,15 @@ window.renderHomeTabFresh=function(body){
   (FA.semItem.slice(0,300).map(function(v){return '<tr><td>'+esc(v.nome)+'</td><td>'+esc(v.upc)+'</td><td>'+num(v.q)+'</td><td>'+usd(v.t)+'</td></tr>'}).join('')||'<tr><td colspan="4" style="color:#7a746b">Nada pendente.</td></tr>')+'</tbody></table></div></div>';
   var q=$f('#fa-q');if(q&&document.activeElement&&document.activeElement.id==='fa-q'){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 };
+/* mantém a posição da tela (página + tabelas) ao redesenhar, ex.: depois de vincular */
+(function(){var orig=window.renderHomeTabFresh;
+  window.renderHomeTabFresh=function(body){
+    var pos=[],el=body;while(el&&el!==document.documentElement){if(el.scrollTop||el.scrollLeft)pos.push([el,el.scrollTop,el.scrollLeft]);el=el.parentElement}
+    var wy=window.scrollY,wx=window.scrollX,tw=[].map.call(body.querySelectorAll('.fa-tw'),function(e){return [e.scrollTop,e.scrollLeft]});
+    var r=orig.call(this,body);
+    function back(){pos.forEach(function(p){p[0].scrollTop=p[1];p[0].scrollLeft=p[2]});window.scrollTo(wx,wy);[].forEach.call(body.querySelectorAll('.fa-tw'),function(e,i){if(tw[i]){e.scrollTop=tw[i][0];e.scrollLeft=tw[i][1]}})}
+    back();requestAnimationFrame(back);setTimeout(back,150);
+    return r}})();
 var MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function histLinhas(){
   var h=((FA.hist||{})[FA.loja])||{},q=norm(FA.busca),ms={};
