@@ -100,7 +100,8 @@ var FAx=window.FAx={
   impNotas:function(){abrirArquivo(function(f){lerNotas(f)})},
   impVendas:function(){abrirArquivo(function(f){pedirMes(f)})},
   vinc:function(c){abrirVinculo(c)},
-  pdf:function(){gerarPdf()},xls:function(){gerarXls()}
+  pdf:function(){gerarPdf()},xls:function(){gerarXls()},
+  lerNotas:function(f){lerNotas(f)},lerVendas:function(f,loja,mes){lerVendas(f,loja,mes)}
 };
 function abrirArquivo(cb){var i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.style.display='none';i.onchange=function(){if(i.files[0])cb(i.files[0]);i.remove()};document.body.appendChild(i);i.click()}
 function lerPlanilha(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){try{res(XLSX.read(r.result,{type:'array'}))}catch(e){rej(e)}};r.onerror=rej;r.readAsArrayBuffer(f)})}
