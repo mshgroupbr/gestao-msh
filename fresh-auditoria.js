@@ -306,8 +306,16 @@ function lerVendas(f,loja,mes,per){
     var cI=ix('product id'),cN=ix('name'),cC=ix('product code'),cP=ix('price'),cQ=ix('quantity sold'),cT=ix('total sold'),o={},n=0,tot=0;
     for(var j=h+1;j<rows.length;j++){var r=rows[j];if(!r[cN])continue;var up=String(r[cC]==null?'':r[cC]).trim()||('id'+r[cI]);var k=key(up);
       var q=+r[cQ]||0,t=+r[cT]||0;if(o[k]){o[k].q+=q;o[k].t+=t}else o[k]={n:String(r[cN]).trim(),id:r[cI]==null?0:Math.round(r[cI]),p:+r[cP]||0,q:q,t:t};n++;tot+=t}
-    var meta=per?FB('vendasMeta/'+loja+'/'+mes).set({mes:mes,arquivo:f.name,em:Date.now()}):Promise.resolve();
-    return meta.then(function(){return FB('vendas/'+loja+'/'+mes).set(o)}).then(function(){FA.notas=null;FA.loja=loja;faToast(n+' produtos importados · '+usd(tot)+' ('+LOJAS[loja]+', '+mes+')');renderHomeTabFresh(FA.body)});
+    return Promise.all([FB('vendas/'+loja+'/'+mes).once('value'),FB('vendasMeta/'+loja+'/'+mes).once('value')]).then(function(rs){
+      var ex=rs[0].val(),mt=rs[1].val()||{},arqs=Array.isArray(mt.arquivos)?mt.arquivos.slice():(mt.arquivo?[mt.arquivo]:[]),soma=false;
+      if(ex&&Object.keys(ex).length){
+        soma=confirm('Já existem vendas de '+mes+' ('+LOJAS[loja]+').\n\nOK = SOMAR este arquivo ao que já está (use para o outro PDV do mesmo mês).\nCancelar = SUBSTITUIR tudo pelo arquivo novo.');
+        if(soma&&arqs.indexOf(f.name)>=0){faToast('Este arquivo já foi somado neste mês ('+f.name+'). Importação cancelada.');return}
+        if(soma){Object.keys(ex).forEach(function(k){var a=ex[k];if(o[k]){o[k].q+=+a.q||0;o[k].t+=+a.t||0;if(!o[k].id&&a.id)o[k].id=a.id;o[k].p=o[k].q?Math.round(o[k].t/o[k].q*100)/100:o[k].p}else o[k]=a})}
+      }
+      if(!soma)arqs=[];arqs.push(f.name);
+      var tq=0,tt=0;Object.keys(o).forEach(function(k){tq+=+o[k].q||0;tt+=+o[k].t||0});
+      return FB('vendasMeta/'+loja+'/'+mes).set({mes:mes,arquivo:f.name,arquivos:arqs,em:Date.now()}).then(function(){return FB('vendas/'+loja+'/'+mes).set(o)}).then(function(){FA.notas=null;FA.loja=loja;faToast((soma?'Somado: ':'')+n+' produtos do arquivo · mês agora com '+Object.keys(o).length+' produtos, '+num(tq)+' un., '+usd(tt)+' ('+LOJAS[loja]+', '+mes+')');renderHomeTabFresh(FA.body)})});
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
 }
 function salvaEmb(c,tipo,qtd){
