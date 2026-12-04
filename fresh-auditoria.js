@@ -108,8 +108,8 @@ window.renderHomeTabFresh=function(body){
   '</tbody><tfoot><tr><td colspan="'+(8+mcols().length)+'" style="font-weight:700;padding:8px 5px">Total dos itens listados</td><td style="font-weight:700">'+usd(somaUsd)+'</td><td style="font-weight:700">'+num(somaDif)+'</td><td></td></tr></tfoot></table></div>'+
   '<div style="font-size:11.5px;color:#7a746b;margin-top:8px">Diferença = unidades na nota − unidades vendidas (positiva: entrou mais do que vendeu; negativa: vendeu mais do que a nota mostra). Um período curto não considera estoque inicial e final.</div></div>'+
   histHtml()+
-  '<div class="fa-card"><b>Vendas sem item na nota ('+FA.semItem.length+')</b><div class="fa-tw" style="max-height:34vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th>Qtd vendida</th><th>Venda (USD)</th></tr></thead><tbody>'+
-  (FA.semItem.slice(0,300).map(function(v){return '<tr><td>'+esc(v.nome)+'</td><td>'+esc(v.upc)+'</td><td>'+num(v.q)+'</td><td>'+usd(v.t)+'</td></tr>'}).join('')||'<tr><td colspan="4" style="color:#7a746b">Nada pendente.</td></tr>')+'</tbody></table></div></div>';
+  '<div class="fa-card"><b>Vendas sem item na nota ('+FA.semItem.length+')</b><div class="fa-tw" style="max-height:34vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th>Qtd vendida</th><th>Venda (USD)</th><th></th></tr></thead><tbody>'+
+  (FA.semItem.slice(0,300).map(function(v){return '<tr><td>'+esc(v.nome)+'</td><td>'+esc(v.upc)+'</td><td>'+num(v.q)+'</td><td>'+usd(v.t)+'</td><td><button class="fa-btn sm" style="padding:3px 10px;font-size:12px" data-vu="'+esc(v.upc)+'" onclick="FAx.vincVenda(this.getAttribute(\'data-vu\'))">Vincular</button></td></tr>'}).join('')||'<tr><td colspan="5" style="color:#7a746b">Nada pendente.</td></tr>')+'</tbody></table></div></div>';
   var q=$f('#fa-q');if(q&&document.activeElement&&document.activeElement.id==='fa-q'){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 };
 /* mantém a posição da tela (página + tabelas) ao redesenhar, ex.: depois de vincular */
