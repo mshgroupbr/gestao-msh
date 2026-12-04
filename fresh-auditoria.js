@@ -109,7 +109,7 @@ window.renderHomeTabFresh=function(body){
   '<div style="font-size:11.5px;color:#7a746b;margin-top:8px">Diferença = unidades na nota − unidades vendidas (positiva: entrou mais do que vendeu; negativa: vendeu mais do que a nota mostra). Um período curto não considera estoque inicial e final.</div></div>'+
   histHtml()+
   '<div class="fa-card"><b>Vendas sem item na nota ('+FA.semItem.length+')</b><div class="fa-tw" style="max-height:78vh;overflow:auto;margin-top:8px;padding-bottom:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th>Qtd vendida</th><th>Venda (USD)</th><th></th></tr></thead><tbody>'+
-  (FA.semItem.slice(0,300).map(function(v){return '<tr><td>'+esc(v.nome)+'</td><td>'+esc(v.upc)+'</td><td>'+num(v.q)+'</td><td>'+usd(v.t)+'</td><td><button class="fa-btn sm" style="padding:3px 10px;font-size:12px" data-vu="'+esc(v.upc)+'" onclick="FAx.vincVenda(this.getAttribute(\'data-vu\'))">Vincular</button></td></tr>'}).join('')||'<tr><td colspan="5" style="color:#7a746b">Nada pendente.</td></tr>')+'</tbody></table></div></div>';
+  (FA.semItem.slice(0,300).map(function(v){return '<tr><td>'+esc(v.nome)+'</td><td>'+esc(v.upc)+'</td><td>'+num(v.q)+'</td><td>'+usd(v.t)+'</td><td style="white-space:nowrap"><button class="fa-btn sm g" style="padding:3px 10px;font-size:12px" data-vu="'+esc(v.upc)+'" onclick="FAx.histVenda(this.getAttribute(\'data-vu\'))">Histórico</button> <button class="fa-btn sm" style="padding:3px 10px;font-size:12px" data-vu="'+esc(v.upc)+'" onclick="FAx.vincVenda(this.getAttribute(\'data-vu\'))">Vincular</button></td></tr>'}).join('')||'<tr><td colspan="5" style="color:#7a746b">Nada pendente.</td></tr>')+'</tbody></table></div></div>';
   var q=$f('#fa-q');if(q&&document.activeElement&&document.activeElement.id==='fa-q'){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 };
 /* mantém a posição da tela (página + tabelas) ao redesenhar, ex.: depois de vincular */
@@ -147,20 +147,50 @@ function abrirVendas(){
   FA.rows.forEach(function(r){(r.ups||[]).forEach(function(x){usados[x.upc]=r.cod})});
   var l=Object.keys(v).map(function(u){return v[u]}).sort(function(a,b){return b.t-a.t});
   var md=document.createElement('div');md.className='fa-md';
-  md.innerHTML='<div style="width:min(900px,100%)"><h3 style="margin:0 0 4px">Produtos vendidos — '+LOJAS[FA.loja]+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Período: '+esc(periodoTxt())+' · valores em dólar (USD) · <span id="vv-n"></span></div><div class="fa-row"><div style="flex:2"><input class="fa-in" id="vv-q" placeholder="filtrar por nome ou código"></div><div style="flex:0 0 auto"><button class="fa-btn sm ok" id="vv-x">Excel</button> <button class="fa-btn sm g" id="vv-c">Fechar</button></div></div><div class="fa-tw" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th style="text-align:right">Qtd vendida</th><th style="text-align:right">Venda (USD)</th><th>Vinculado a</th></tr></thead><tbody id="vv-b"></tbody><tfoot id="vv-f"></tfoot></table></div></div>';
+  md.innerHTML='<div style="width:min(900px,100%)"><h3 style="margin:0 0 4px">Produtos vendidos — '+LOJAS[FA.loja]+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Período: '+esc(periodoTxt())+' · valores em dólar (USD) · <span id="vv-n"></span></div><div class="fa-row"><div style="flex:2"><input class="fa-in" id="vv-q" placeholder="filtrar por nome ou código"></div><div style="flex:0 0 auto"><button class="fa-btn sm ok" id="vv-x">Excel</button> <button class="fa-btn sm" id="vv-h" title="Todos os produtos, mês a mês">Histórico mensal (Excel)</button> <button class="fa-btn sm g" id="vv-c">Fechar</button></div></div><div class="fa-tw" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th style="text-align:right">Qtd vendida</th><th style="text-align:right">Venda (USD)</th><th>Vinculado a</th><th></th></tr></thead><tbody id="vv-b"></tbody><tfoot id="vv-f"></tfoot></table></div></div>';
   document.body.appendChild(md);
   var $m=function(s){return md.querySelector(s)};
   function lf(){var q=norm($m('#vv-q').value);return l.filter(function(p){return !q||norm(p.nome+' '+p.upc).indexOf(q)>=0})}
   function pinta(){var f=lf(),q=0,t=0;f.forEach(function(p){q+=p.q;t+=p.t});
-    $m('#vv-b').innerHTML=f.map(function(p){return '<tr><td><b>'+esc(p.nome)+'</b></td><td>'+esc(p.upc)+'</td><td style="text-align:right">'+num(p.q)+'</td><td style="text-align:right">'+usd(p.t)+'</td><td>'+(usados[p.upc]?'<span class="fa-chip ok">'+esc(usados[p.upc])+'</span>':'<span class="fa-chip">sem vínculo</span>')+'</td></tr>'}).join('')||'<tr><td colspan="5" style="color:#7a746b;padding:12px">Nenhuma venda no período. Importe as vendas ou ajuste o período.</td></tr>';
+    $m('#vv-b').innerHTML=f.map(function(p){return '<tr><td><b>'+esc(p.nome)+'</b></td><td>'+esc(p.upc)+'</td><td style="text-align:right">'+num(p.q)+'</td><td style="text-align:right">'+usd(p.t)+'</td><td>'+(usados[p.upc]?'<span class="fa-chip ok">'+esc(usados[p.upc])+'</span>':'<span class="fa-chip">sem vínculo</span>')+'</td><td><button class="fa-btn sm g" style="padding:3px 10px;font-size:12px" data-vu="'+esc(p.upc)+'" onclick="FAx.histVenda(this.getAttribute(\'data-vu\'))">Histórico</button></td></tr>'}).join('')||'<tr><td colspan="6" style="color:#7a746b;padding:12px">Nenhuma venda no período. Importe as vendas ou ajuste o período.</td></tr>';
     $m('#vv-f').innerHTML='<tr><td colspan="2" style="font-weight:700">Total</td><td style="text-align:right;font-weight:700">'+num(q)+'</td><td style="text-align:right;font-weight:700">'+usd(t)+'</td><td></td></tr>';
     $m('#vv-n').textContent=f.length+' produto(s)'}
-  $m('#vv-q').oninput=pinta;$m('#vv-c').onclick=function(){md.remove()};
+  $m('#vv-q').oninput=pinta;$m('#vv-c').onclick=function(){md.remove()};$m('#vv-h').onclick=function(){histVendasTodos()};
   $m('#vv-x').onclick=function(){var f=lf();if(!f.length){faToast('Nada para exportar');return}
     var aoa=[['Produto','Código','Qtd vendida','Venda (USD)','Vinculado a']];f.forEach(function(p){aoa.push([p.nome,p.upc,p.q,p.t,usados[p.upc]||''])});
     var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},{wch:16},{wch:12},{wch:12},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Vendas');XLSX.writeFile(wb,'Vendas_'+LOJAS[FA.loja].replace(/\s/g,'_')+'_'+periodoTxt().replace(/\s/g,'')+'.xlsx')};
   pinta();
 }
+function mesLb(m){return MN[+m.slice(5)-1]+'/'+m.slice(0,4)}
+function histVenda(upc){
+  var vs=(FA.vendas||{})[FA.loja]||{},ms=Object.keys(vs).sort(),nome=upc,linhas=[],tq=0,tt=0,ano={};
+  ms.forEach(function(m){var x=vs[m][upc];if(x){nome=x.n||nome;var q=+x.q||0,t=+x.t||0;linhas.push({m:m,q:q,t:t});tq+=q;tt+=t;var y=m.slice(0,4);ano[y]=ano[y]||{q:0,t:0};ano[y].q+=q;ano[y].t+=t}});
+  var md=document.createElement('div');md.className='fa-md';
+  var sem=ms.filter(function(m){return !vs[m][upc]}).length;
+  md.innerHTML='<div style="width:min(640px,100%)"><h3 style="margin:0 0 2px">'+esc(nome)+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Código '+esc(upc)+' · '+LOJAS[FA.loja]+' · histórico de vendas mês a mês (USD)'+(sem?' · sem venda em '+sem+' mês(es)':'')+'</div>'+
+  '<div class="fa-tw" style="max-height:55vh;overflow:auto"><table class="fa-t"><thead><tr><th>Mês</th><th style="text-align:right">Qtd vendida</th><th style="text-align:right">Venda (USD)</th><th style="text-align:right">Preço médio</th></tr></thead><tbody>'+
+  (linhas.map(function(l){return '<tr><td>'+mesLb(l.m)+'</td><td style="text-align:right">'+num(l.q)+'</td><td style="text-align:right">'+usd(l.t)+'</td><td style="text-align:right">'+(l.q?usd(l.t/l.q):'')+'</td></tr>'}).join('')||'<tr><td colspan="4" style="color:#7a746b;padding:12px">Sem vendas registradas para este produto.</td></tr>')+
+  '</tbody><tfoot>'+Object.keys(ano).sort().map(function(y){return '<tr><td style="font-weight:700">Total '+y+'</td><td style="text-align:right;font-weight:700">'+num(ano[y].q)+'</td><td style="text-align:right;font-weight:700">'+usd(ano[y].t)+'</td><td></td></tr>'}).join('')+'<tr><td style="font-weight:700">Total geral</td><td style="text-align:right;font-weight:700">'+num(tq)+'</td><td style="text-align:right;font-weight:700">'+usd(tt)+'</td><td style="text-align:right;font-weight:700">'+(tq?usd(tt/tq):'')+'</td></tr></tfoot></table></div>'+
+  '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="fa-btn sm g" id="hv-v">Vincular</button><button class="fa-btn sm ok" id="hv-x">Excel</button><button class="fa-btn sm g" id="hv-c">Fechar</button></div></div>';
+  document.body.appendChild(md);
+  md.querySelector('#hv-c').onclick=function(){md.remove()};
+  md.querySelector('#hv-v').onclick=function(){md.remove();abrirVinculoVenda(upc)};
+  md.querySelector('#hv-x').onclick=function(){if(!linhas.length){faToast('Sem vendas para exportar');return}
+    var a=[['Histórico de vendas — '+nome],['Código '+upc+' · '+LOJAS[FA.loja]],[],['Mês','Qtd vendida','Venda (USD)','Preço médio (USD)']];
+    linhas.forEach(function(l){a.push([mesLb(l.m),l.q,Math.round(l.t*100)/100,l.q?Math.round(l.t/l.q*100)/100:''])});
+    a.push([]);Object.keys(ano).sort().forEach(function(y){a.push(['Total '+y,ano[y].q,Math.round(ano[y].t*100)/100,''])});a.push(['Total geral',tq,Math.round(tt*100)/100,tq?Math.round(tt/tq*100)/100:'']);
+    var ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=[{wch:22},{wch:14},{wch:14},{wch:18}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Historico');
+    XLSX.writeFile(wb,'Historico_'+String(nome).replace(/[^A-Za-z0-9]+/g,'_').slice(0,40)+'_'+LOJAS[FA.loja].replace(/\s/g,'_')+'.xlsx')};
+}
+function histVendasTodos(){
+  var vs=(FA.vendas||{})[FA.loja]||{},ms=Object.keys(vs).sort();if(!ms.length){faToast('Sem vendas importadas');return}
+  var P={};ms.forEach(function(m){Object.keys(vs[m]).forEach(function(u){var x=vs[m][u];if(!P[u])P[u]={nome:x.n,q:{},t:{}};P[u].nome=x.n;P[u].q[m]=+x.q||0;P[u].t[m]=+x.t||0})});
+  var us=Object.keys(P).sort(function(a,b){var sa=0,sb=0;ms.forEach(function(m){sa+=P[a].t[m]||0;sb+=P[b].t[m]||0});return sb-sa});
+  var h=['Produto','Código'].concat(ms.map(mesLb)).concat(['Total']),aq=[['Quantidade vendida por mês — '+LOJAS[FA.loja]],[],h],at=[['Venda (USD) por mês — '+LOJAS[FA.loja]],[],h];
+  us.forEach(function(u){var p=P[u],rq=[p.nome,u],rt=[p.nome,u],sq=0,st=0;ms.forEach(function(m){var q=p.q[m]||0,t=p.t[m]||0;rq.push(q||'');rt.push(q?Math.round(t*100)/100:'');sq+=q;st+=t});rq.push(sq);rt.push(Math.round(st*100)/100);aq.push(rq);at.push(rt)});
+  var wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet(aq),w2=XLSX.utils.aoa_to_sheet(at),cw=[{wch:44},{wch:16}].concat(ms.map(function(){return {wch:10}})).concat([{wch:12}]);w1['!cols']=cw;w2['!cols']=cw;
+  XLSX.utils.book_append_sheet(wb,w1,'Quantidade');XLSX.utils.book_append_sheet(wb,w2,'Venda USD');
+  XLSX.writeFile(wb,'Historico_vendas_por_produto_'+LOJAS[FA.loja].replace(/\s/g,'_')+'.xlsx');faToast('Histórico exportado: '+us.length+' produtos')}
 function selVCount(){return Object.keys(FA.selV||{}).filter(function(k){return FA.selV[k]}).length}
 function vendasSelHtml(){
   var n=selVCount();if(!n)return '';
@@ -217,7 +247,7 @@ var FAx=window.FAx={
   audit:function(){gerarAuditoria()},
   embTipo:function(c,t){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,t,t==='Unidade'?1:Math.max(1,r?r.unid:1))},
   embQtd:function(c,v){var r=FA.rows.filter(function(x){return x.c===c})[0],q=Math.max(1,Math.round(+v)||1),t=r?r.tipo:'Caixa';if(t==='Unidade'&&q>1)t='Caixa';salvaEmb(c,t,q)},
-  embLote:function(){embLote()},selProd:function(){abrirSel()},verVendas:function(){abrirVendas()},histXls:function(){histXls()},verTodos:function(){FA.soSel=false;redraw()},
+  embLote:function(){embLote()},selProd:function(){abrirSel()},verVendas:function(){abrirVendas()},histVenda:function(u){histVenda(u)},histTodos:function(){histVendasTodos()},histXls:function(){histXls()},verTodos:function(){FA.soSel=false;redraw()},
   pdf:function(){gerarPdf()},xls:function(){gerarXls()},
   lerNotas:function(f){lerNotas(f)},lerVendas:function(f,loja,mes){lerVendas(f,loja,mes)}
 };
