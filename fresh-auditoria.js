@@ -433,3 +433,31 @@ function gerarPdf(){
   doc.save('Fresh_Auditoria_'+LOJAS[FA.loja].replace(/\s/g,'_')+'_'+(FA.de||'todos')+'.pdf');
 }
 })();
+
+/* ---- Menu lateral recolhível (modo computador) ---- */
+(function(){
+  if(window.__sideMinInit)return;window.__sideMinInit=1;
+  function init(){
+    var st=document.createElement('style');
+    st.textContent='#side-tg{display:none;position:fixed;top:24px;left:235px;width:26px;height:26px;border-radius:50%;border:1px solid rgba(0,0,0,.18);background:#fff;color:#2f3e36;font-size:15px;line-height:1;cursor:pointer;z-index:40;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.2);padding:0;transition:left .2s}'+
+    'body.desk:not(.no-side) #side-tg{display:flex}'+
+    'body.desk #side,body.desk #app{transition:width .2s,padding-left .2s}'+
+    'body.desk.side-min #side-tg{left:55px}'+
+    'body.desk.side-min #side{width:68px;padding-left:8px;padding-right:8px;overflow-x:hidden}'+
+    'body.desk.side-min #app{padding-left:68px}'+
+    'body.desk.side-min #side .side-it{font-size:0;gap:0;justify-content:center;padding-left:0;padding-right:0}'+
+    'body.desk.side-min #side .side-ic{font-size:20px;width:auto}'+
+    'body.desk.side-min #side .side-brand{justify-content:center;padding-left:0;padding-right:0}'+
+    'body.desk.side-min #side .side-brand>*:not(:first-child){display:none}'+
+    'body.desk.side-min #side .side-unit{display:none}';
+    document.head.appendChild(st);
+    var b=document.createElement('button');b.id='side-tg';b.type='button';document.body.appendChild(b);
+    function titles(){var s=document.getElementById('side');if(!s)return;s.querySelectorAll('.side-it').forEach(function(x){var t=(x.textContent||'').replace(/^[^\wÀ-ú]+/,'').trim();if(t)x.title=t})}
+    function apply(min){document.body.classList.toggle('side-min',!!min);b.textContent=min?'›':'‹';b.title=min?'Expandir menu':'Recolher menu';b.setAttribute('aria-label',b.title);titles()}
+    var min=false;try{min=localStorage.getItem('msh_side_min')==='1'}catch(e){}
+    apply(min);
+    b.onclick=function(){min=!document.body.classList.contains('side-min');try{localStorage.setItem('msh_side_min',min?'1':'0')}catch(e){}apply(min)};
+    var s=document.getElementById('side');if(s&&window.MutationObserver)new MutationObserver(titles).observe(s,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
