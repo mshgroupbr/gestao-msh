@@ -60,11 +60,11 @@ function calcular(){
   var vend={};vm.forEach(function(m){var it=vs[m];Object.keys(it).forEach(function(u){var x=it[u];if(!vend[u])vend[u]={upc:u,nome:x.n,q:0,t:0};vend[u].q+=+x.q||0;vend[u].t+=+x.t||0;vend[u].nome=x.n})});
   var usados={};
   Object.keys(acc).forEach(function(c){
-    var a=acc[c];if(!a.q)return;var mp=mapa[c],upc=mp&&mp.upc,eb=(FA.emb||{})[c],def=!!eb,tipo=def?eb.tipo:(perPack(a.desc)>1?'Caixa':'Unidade'),unid=def?(+eb.qtd||1):perPack(a.desc),v=upc&&vend[upc];
+    var a=acc[c];if(!a.q)return;var mp=mapa[c],L=ups(mp),eb=(FA.emb||{})[c],def=!!eb,tipo=def?eb.tipo:(perPack(a.desc)>1?'Caixa':'Unidade'),unid=def?(+eb.qtd||1):perPack(a.desc),v=null;
+    L.forEach(function(x){var s=vend[x.upc];if(s){v=v||{q:0,t:0};v.q+=s.q;v.t+=s.t}usados[x.upc]=1});
     if(tipo==='Unidade')unid=1;
-    if(upc)usados[upc]=1;
     var un=a.q*unid;
-    out.push({c:c,cod:a.cod,desc:a.desc,q:a.q,mm:a.mm||{},tipo:tipo,embDef:def,unid:unid,un:un,mapeado:!!mp,semEq:!!mp&&!mp.upc,upc:upc||'',pn:mp?mp.nome:'',vq:v?v.q:null,vt:v?v.t:null,dif:v?un-v.q:null});
+    out.push({c:c,cod:a.cod,desc:a.desc,q:a.q,mm:a.mm||{},tipo:tipo,embDef:def,unid:unid,un:un,mapeado:!!mp,semEq:!!mp&&!L.length,upc:L.map(function(x){return x.upc}).join(' '),ups:L,pn:L.map(function(x){return x.nome}).join(' + '),vq:v?v.q:null,vt:v?v.t:null,dif:v?un-v.q:null});
   });
   out.sort(function(x,y){var a=catOf(x.cod),b=catOf(y.cod);if(a.o!==b.o)return a.o-b.o;var pa=pre(x.cod),pb=pre(y.cod);if(pa!==pb)return pa<pb?-1:1;var na=parseInt(String(x.cod).replace(/^[A-Za-z]+/,''),10)||0,nb=parseInt(String(y.cod).replace(/^[A-Za-z]+/,''),10)||0;if(na!==nb)return na-nb;return String(x.cod).localeCompare(String(y.cod))});
   FA.rows=out;FA.semItem=Object.keys(vend).filter(function(u){return !usados[u]}).map(function(u){return vend[u]}).sort(function(a,b){return b.t-a.t});
@@ -74,7 +74,7 @@ function calcular(){
 function filtradas(){var q=norm(FA.busca),so=FA.soSel&&selCount();return FA.rows.filter(function(r){if(so&&!FA.sel[r.c])return false;if(FA.somenteSemPar&&r.mapeado)return false;return !q||norm(r.desc+' '+r.cod+' '+r.pn+' '+r.upc).indexOf(q)>=0})}
 function vendasBuscaHtml(){
   var q=norm(FA.busca);if(!q)return '';
-  var usados={};FA.rows.forEach(function(r){if(r.upc)usados[r.upc]=r.cod});
+  var usados={};FA.rows.forEach(function(r){(r.ups||[]).forEach(function(x){usados[x.upc]=r.cod})});
   var v=FA.vendTodos||{},l=Object.keys(v).map(function(u){return v[u]}).filter(function(p){return norm(p.nome+' '+p.upc).indexOf(q)>=0}).sort(function(a,b){return b.t-a.t});
   var qt=0,tt=0;l.forEach(function(p){qt+=p.q;tt+=p.t});
   return '<div class="fa-card" style="border-color:#1d9e75"><b>Produtos de venda encontrados ('+l.length+')</b> <span style="font-size:12px;color:#7a746b">· '+num(qt)+' un · '+usd(tt)+' · período e loja selecionados</span>'+
@@ -144,7 +144,7 @@ function histXls(){
 }
 function abrirVendas(){
   var v=FA.vendTodos||{},usados={};
-  FA.rows.forEach(function(r){if(r.upc)usados[r.upc]=r.cod});
+  FA.rows.forEach(function(r){(r.ups||[]).forEach(function(x){usados[x.upc]=r.cod})});
   var l=Object.keys(v).map(function(u){return v[u]}).sort(function(a,b){return b.t-a.t});
   var md=document.createElement('div');md.className='fa-md';
   md.innerHTML='<div style="width:min(900px,100%)"><h3 style="margin:0 0 4px">Produtos vendidos — '+LOJAS[FA.loja]+'</h3><div style="font-size:12px;color:#7a746b;margin-bottom:8px">Período: '+esc(periodoTxt())+' · valores em dólar (USD) · <span id="vv-n"></span></div><div class="fa-row"><div style="flex:2"><input class="fa-in" id="vv-q" placeholder="filtrar por nome ou código"></div><div style="flex:0 0 auto"><button class="fa-btn sm ok" id="vv-x">Excel</button> <button class="fa-btn sm g" id="vv-c">Fechar</button></div></div><div class="fa-tw" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="fa-t"><thead><tr><th>Produto</th><th>Código</th><th style="text-align:right">Qtd vendida</th><th style="text-align:right">Venda (USD)</th><th>Vinculado a</th></tr></thead><tbody id="vv-b"></tbody><tfoot id="vv-f"></tfoot></table></div></div>';
@@ -293,21 +293,26 @@ function embLote(){
 }
 /* ---- vincular item da nota a produto das vendas ---- */
 function produtosVendas(){var vs=(FA.vendas||{})[FA.loja]||{},o={};Object.keys(vs).forEach(function(m){Object.keys(vs[m]).forEach(function(u){var x=vs[m][u];if(!o[u])o[u]={upc:u,nome:x.n,q:0,t:0};o[u].q+=+x.q||0;o[u].t+=+x.t||0;o[u].nome=x.n})});return Object.keys(o).map(function(u){return o[u]})}
+function ups(mp){var a=[];if(mp&&mp.upc)a.push({upc:mp.upc,nome:mp.nome||''});var m=(mp&&mp.mais)||[];if(!Array.isArray(m))m=Object.keys(m).map(function(k){return m[k]});m.forEach(function(x){if(x&&x.upc)a.push({upc:x.upc,nome:x.nome||''})});return a}
+function mkMapa(l){if(!l.length)return null;var o={upc:l[0].upc,nome:l[0].nome};if(l.length>1)o.mais=l.slice(1).map(function(x){return {upc:x.upc,nome:x.nome}});return o}
 function abrirVinculo(c){
   var r=FA.rows.filter(function(x){return x.c===c})[0];if(!r)return;
-  var prods=produtosVendas(),atual=((FA.mapa||{})[FA.loja]||{})[c]||{};
+  var prods=produtosVendas(),atual=((FA.mapa||{})[FA.loja]||{})[c]||{},sel=ups(atual);
   var md=document.createElement('div');md.className='fa-md';
-  md.innerHTML='<div><h3 style="margin:0 0 4px">Vincular item</h3><div style="font-size:13px"><b>'+esc(r.cod)+'</b> — '+esc(r.desc)+'</div><div style="font-size:12px;color:#7a746b;margin:4px 0 8px">Escolha o produto das vendas que corresponde a este item da nota.</div>'+
+  md.innerHTML='<div><h3 style="margin:0 0 4px">Vincular item</h3><div style="font-size:13px"><b>'+esc(r.cod)+'</b> — '+esc(r.desc)+'</div><div style="font-size:12px;color:#7a746b;margin:4px 0 8px">Clique para marcar um ou mais produtos das vendas que correspondem a este item da nota (as quantidades vendidas são somadas). Depois clique em Salvar.</div><div id="fv-s" style="font-size:12px;margin-bottom:6px"></div>'+
   '<div class="fa-row"><div style="flex:2"><label class="fa-lb">Buscar produto nas vendas</label><input class="fa-in" id="fv-q" placeholder="digite parte do nome" value=""></div></div>'+
   '<div id="fv-l" style="max-height:34vh;overflow:auto;margin-top:8px;border:1px solid #eee;border-radius:10px"></div>'+
-  '<div class="fa-row" style="margin-top:12px"><button class="fa-btn g" id="fv-se">Sem equivalente nas vendas</button>'+(atual.upc!=null?'<button class="fa-btn g" id="fv-rm">Remover vínculo</button>':'')+'<button class="fa-btn g" id="fv-c">Fechar</button></div></div>';
+  '<div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="fv-ok">Salvar vínculo</button><button class="fa-btn g" id="fv-se">Sem equivalente nas vendas</button>'+(atual.upc!=null?'<button class="fa-btn g" id="fv-rm">Remover vínculo</button>':'')+'<button class="fa-btn g" id="fv-c">Fechar</button></div></div>';
   document.body.appendChild(md);
   var lista=md.querySelector('#fv-l'),q=md.querySelector('#fv-q');
   function pinta(){var t=q.value.trim(),l=prods.map(function(p){return {p:p,s:t?(norm(p.nome).indexOf(norm(t))>=0?1+sim(r.desc,p.nome):0):sim(r.desc,p.nome)}}).filter(function(x){return t?x.s>0:x.s>0.3}).sort(function(a,b){return b.s-a.s}).slice(0,25);
-    lista.innerHTML=l.map(function(x){var sel=atual.upc===x.p.upc;return '<div data-u="'+esc(x.p.upc)+'" style="padding:8px 10px;border-bottom:1px solid #f1f1f1;cursor:pointer;display:flex;justify-content:space-between;gap:8px'+(sel?';background:#eef8f3':'')+'"><span>'+esc(x.p.nome)+'<br><span style="font-size:11px;color:#7a746b">'+esc(x.p.upc)+'</span></span><span style="font-size:11px;color:#7a746b;white-space:nowrap">'+num(x.p.q)+' un · '+usd(x.p.t)+(t?'':' · '+Math.round(Math.min(x.s,1)*100)+'%')+'</span></div>'}).join('')||'<div style="padding:12px;color:#7a746b;font-size:13px">'+(prods.length?'Nenhum produto parecido. Digite parte do nome.':'Importe as vendas desta loja primeiro.')+'</div>'}
+    md.querySelector('#fv-s').innerHTML=sel.length?'Marcados: '+sel.map(function(x){return '<span class="fa-chip ok">'+esc(x.nome)+'</span>'}).join(' '):'<span style="color:#7a746b">Nenhum produto marcado.</span>';
+    lista.innerHTML=l.map(function(x){var on=sel.some(function(s){return s.upc===x.p.upc});return '<div data-u="'+esc(x.p.upc)+'" style="padding:8px 10px;border-bottom:1px solid #f1f1f1;cursor:pointer;display:flex;justify-content:space-between;gap:8px'+(on?';background:#eef8f3':'')+'"><span>'+(on?'✔ ':'')+esc(x.p.nome)+'<br><span style="font-size:11px;color:#7a746b">'+esc(x.p.upc)+'</span></span><span style="font-size:11px;color:#7a746b;white-space:nowrap">'+num(x.p.q)+' un · '+usd(x.p.t)+(t?'':' · '+Math.round(Math.min(x.s,1)*100)+'%')+'</span></div>'}).join('')||'<div style="padding:12px;color:#7a746b;font-size:13px">'+(prods.length?'Nenhum produto parecido. Digite parte do nome.':'Importe as vendas desta loja primeiro.')+'</div>'}
   pinta();q.oninput=pinta;
   function salvar(o){FB('mapa/'+FA.loja+'/'+c).set(o).then(function(){((FA.mapa=FA.mapa||{})[FA.loja]=FA.mapa[FA.loja]||{})[c]=o;md.remove();renderHomeTabFresh(FA.body)})}
-  lista.onclick=function(e){var d=e.target.closest('[data-u]');if(!d)return;var u=d.getAttribute('data-u'),p=prods.filter(function(x){return x.upc===u})[0];salvar({upc:u,nome:p.nome})};
+  lista.onclick=function(e){var d=e.target.closest('[data-u]');if(!d)return;var u=d.getAttribute('data-u'),p=prods.filter(function(x){return x.upc===u})[0],i=-1;
+    sel.forEach(function(s,k){if(s.upc===u)i=k});if(i>=0)sel.splice(i,1);else sel.push({upc:u,nome:p.nome});pinta()};
+  md.querySelector('#fv-ok').onclick=function(){if(!sel.length){faToast('Marque pelo menos um produto');return}salvar(mkMapa(sel))};
   md.querySelector('#fv-se').onclick=function(){salvar({upc:'',nome:''})};
   var rm=md.querySelector('#fv-rm');if(rm)rm.onclick=function(){FB('mapa/'+FA.loja+'/'+c).remove().then(function(){delete FA.mapa[FA.loja][c];md.remove();renderHomeTabFresh(FA.body)})};
   md.querySelector('#fv-c').onclick=function(){md.remove()};
@@ -325,10 +330,12 @@ function abrirVinculoVenda(u){
   var lista=md.querySelector('#fw-l'),q=md.querySelector('#fw-q');
   function pinta(){var t=norm(q.value.trim());
     var l=itens.map(function(r){var s=t?((norm(r.cod+' '+r.desc).indexOf(t)>=0)?1+sim(p.nome,r.desc):0):sim(p.nome,r.desc);return {r:r,s:s}}).filter(function(x){return t?x.s>0:x.s>0.25}).sort(function(a,b){return b.s-a.s}).slice(0,40);
-    lista.innerHTML=l.map(function(x){var r=x.r,m=mp[r.c],sel=m&&m.upc===u,out=m&&m.upc&&m.upc!==u;return '<div data-c="'+esc(r.c)+'" style="padding:8px 10px;border-bottom:1px solid #f1f1f1;cursor:pointer;display:flex;justify-content:space-between;gap:8px'+(sel?';background:#eef8f3':'')+'"><span><b>'+esc(r.cod)+'</b> — '+esc(r.desc)+(out?'<br><span style="font-size:11px;color:#b45309">já vinculado a: '+esc(m.nome)+' (será trocado)</span>':'')+'</span><span style="font-size:11px;color:#7a746b;white-space:nowrap">'+(sel?'vinculado':'')+'</span></div>'}).join('')||'<div style="padding:12px;color:#7a746b;font-size:13px">Digite parte do nome ou do código do item de compra.</div>'}
+    lista.innerHTML=l.map(function(x){var r=x.r,L=ups(mp[r.c]),sel=L.some(function(s){return s.upc===u}),out=L.filter(function(s){return s.upc!==u});return '<div data-c="'+esc(r.c)+'" style="padding:8px 10px;border-bottom:1px solid #f1f1f1;cursor:pointer;display:flex;justify-content:space-between;gap:8px'+(sel?';background:#eef8f3':'')+'"><span><b>'+esc(r.cod)+'</b> — '+esc(r.desc)+(out.length?'<br><span style="font-size:11px;color:#7a746b">já vinculado a: '+esc(out.map(function(s){return s.nome}).join(' + '))+' (este será somado)</span>':'')+'</span><span style="font-size:11px;color:#127455;white-space:nowrap">'+(sel?'✔ vinculado · clique para desfazer':'')+'</span></div>'}).join('')||'<div style="padding:12px;color:#7a746b;font-size:13px">Digite parte do nome ou do código do item de compra.</div>'}
   pinta();q.oninput=pinta;
-  lista.onclick=function(e){var d=e.target.closest('[data-c]');if(!d)return;var c=d.getAttribute('data-c'),o={upc:u,nome:p.nome};
-    FB('mapa/'+FA.loja+'/'+c).set(o).then(function(){((FA.mapa=FA.mapa||{})[FA.loja]=FA.mapa[FA.loja]||{})[c]=o;md.remove();faToast('Vinculado');renderHomeTabFresh(FA.body)})};
+  lista.onclick=function(e){var d=e.target.closest('[data-c]');if(!d)return;var c=d.getAttribute('data-c'),L=ups(mp[c]),has=L.some(function(s){return s.upc===u});
+    L=has?L.filter(function(s){return s.upc!==u}):L.concat([{upc:u,nome:p.nome}]);var o=mkMapa(L);
+    var ref=FB('mapa/'+FA.loja+'/'+c),pr=o?ref.set(o):ref.remove();
+    pr.then(function(){var M=((FA.mapa=FA.mapa||{})[FA.loja]=FA.mapa[FA.loja]||{});if(o)M[c]=o;else delete M[c];md.remove();faToast(has?'Vínculo desfeito':'Vinculado');renderHomeTabFresh(FA.body)})};
   md.querySelector('#fw-c').onclick=function(){md.remove()};
 }
 /* ---- relatórios ---- */
