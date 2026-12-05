@@ -67,6 +67,20 @@ function calcular(){
     var un=a.q*unid;
     out.push({c:c,cod:a.cod,desc:a.desc,q:a.q,mm:a.mm||{},tipo:tipo,embDef:def,unid:unid,un:un,mapeado:!!mp,semEq:!!mp&&!L.length,upc:L.map(function(x){return x.upc}).join(' '),ups:L,pn:L.map(function(x){return x.nome}).join(' + '),vq:v?v.q:null,vt:v?v.t:null,dif:v?un-v.q:null});
   });
+  /* venda compartilhada: itens que apontam para o mesmo produto de venda são somados e comparados 1 vez */
+  (function(){var par={};function f(x){while(par[x]!==x)x=par[x]=par[par[x]];return x}
+    out.forEach(function(r){r.ups.forEach(function(x){if(par[x.upc]==null)par[x.upc]=x.upc})});
+    out.forEach(function(r){for(var i=1;i<r.ups.length;i++){par[f(r.ups[i].upc)]=f(r.ups[0].upc)}});
+    var g={};out.forEach(function(r){if(r.vq==null||!r.ups.length)return;var k=f(r.ups[0].upc);(g[k]=g[k]||[]).push(r)});
+    FA.corrigidos=[];
+    Object.keys(g).forEach(function(k){var L=g[k];if(L.length<2)return;
+      var seen={},vq=0,vt=0;L.forEach(function(r){r.ups.forEach(function(x){if(!seen[x.upc]&&vend[x.upc]){seen[x.upc]=1;vq+=vend[x.upc].q;vt+=vend[x.upc].t}})});
+      var tot=L.reduce(function(s,r){return s+r.un},0),main=L.slice().sort(function(a,b){return b.un-a.un})[0];
+      var cods=L.map(function(r){return r.cod}).join(' + ');
+      L.forEach(function(r){FA.corrigidos.push({cod:r.cod,desc:r.desc,un:r.un,antes:r.dif,grupo:cods,venda:vq,vendaUsd:vt,totalComprado:tot,depois:r===main?tot-vq:0,principal:r===main});
+        r.compart=cods;
+        if(r===main){r.vq=vq;r.vt=vt;r.dif=tot-vq;r.pn=(r.pn||'')+' [venda compartilhada: '+cods+']'}
+        else{r.vq=0;r.vt=0;r.dif=0;r.pn=(r.pn||'')+' [venda somada em '+main.cod+']'}})})})();
   out.sort(function(x,y){var a=catOf(x.cod),b=catOf(y.cod);if(a.o!==b.o)return a.o-b.o;var pa=pre(x.cod),pb=pre(y.cod);if(pa!==pb)return pa<pb?-1:1;var na=parseInt(String(x.cod).replace(/^[A-Za-z]+/,''),10)||0,nb=parseInt(String(y.cod).replace(/^[A-Za-z]+/,''),10)||0;if(na!==nb)return na-nb;return String(x.cod).localeCompare(String(y.cod))});
   FA.rows=out;FA.semItem=Object.keys(vend).filter(function(u){return !usados[u]}).map(function(u){return vend[u]}).sort(function(a,b){return b.t-a.t});
   FA.vendaTotal=Object.keys(vend).reduce(function(s,u){return s+vend[u].t},0);
@@ -237,6 +251,7 @@ function redraw(){if(FA.body){var q=$f('#fa-q'),foc=q&&document.activeElement===
 /* ---- ações ---- */
 function linhasExport(){var s=selCount();var l=s?FA.rows.filter(function(r){return FA.sel[r.c]}):filtradas();return l}
 var FAx=window.FAx={
+  corr:function(l){var a=FA.loja;FA.loja=l||a;calcular();var r=FA.corrigidos;FA.loja=a;calcular();return r},
   loja:function(v){FA.loja=v;FA.sel={};redraw()},de:function(v){FA.de=v;redraw()},ate:function(v){FA.ate=v;redraw()},
   busca:function(v){FA.busca=v;redraw()},semPar:function(v){FA.somenteSemPar=v;redraw()},
   mark:function(c,v){FA.sel[c]=v;redraw()},
