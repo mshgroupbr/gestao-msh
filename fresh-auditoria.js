@@ -453,21 +453,21 @@ function gerarPdfNeg(){
   var neg=FA.rows.filter(function(r){return r.dif!=null&&r.dif<0}).sort(function(a,b){return a.dif-b.dif});
   var sem=(FA.semItem||[]).slice().sort(function(a,b){return b.t-a.t});
   var sn=neg.reduce(function(s,r){return s+r.dif},0),ss=sem.reduce(function(s,v){return s+v.q},0),su=sem.reduce(function(s,v){return s+v.t},0);
-  var doc=new jspdf.jsPDF('l','mm','a4'),nome=LOJAS[FA.loja];
-  doc.setFontSize(15);doc.text('Relatório de itens negativos — '+nome,10,12);doc.setFontSize(8.5);
+  var doc=new jspdf.jsPDF('l','mm','a4'),nome=LOJAS[FA.loja];doc.setFont('helvetica','normal');doc.setTextColor(0);
+  doc.setFontSize(18);doc.setFont('helvetica','bold');doc.text('Relatório de itens negativos — '+nome,10,12);doc.setFont('helvetica','normal');doc.setFontSize(9);
   var l1=doc.splitTextToSize('Período: '+periodoTxt()+' · Negativo = vendeu mais do que comprou (diferença = comprado − vendido, em unidades). Parte 1: itens da nota com vínculo de venda. Parte 2: produtos vendidos sem nenhum item de compra (comprado = 0, diferença = −vendido).',277);doc.text(l1,10,18);
   var y=18+l1.length*4+1;doc.setFontSize(9);
-  var l2=doc.splitTextToSize('Resumo: '+neg.length+' itens da nota com diferença negativa (soma '+num(sn)+' un.) · '+sem.length+' produtos vendidos sem item na nota ('+num(ss)+' un., '+usd(su)+'). Total de unidades negativas: '+num(sn-ss)+'.',277);doc.setFont(undefined,'bold');doc.text(l2,10,y);doc.setFont(undefined,'normal');
-  y+=l2.length*4+3;doc.setFontSize(10.5);doc.setFont(undefined,'bold');doc.text('Parte 1 — Itens da nota com diferença negativa ('+neg.length+')',10,y);doc.setFont(undefined,'normal');
-  var st={fontSize:7,cellPadding:1.2,overflow:'linebreak'},hs={fillColor:[122,31,31],textColor:255};
+  var l2=doc.splitTextToSize('Resumo: '+neg.length+' itens da nota com diferença negativa (soma '+num(sn)+' un.) · '+sem.length+' produtos vendidos sem item na nota ('+num(ss)+' un., '+usd(su)+'). Total de unidades negativas: '+num(sn-ss)+'.',277);doc.setFont('helvetica','bold');doc.text(l2,10,y);doc.setFont('helvetica','normal');
+  y+=l2.length*4+3;doc.setFontSize(11.5);doc.setFont('helvetica','bold');doc.text('Parte 1 — Itens da nota com diferença negativa ('+neg.length+')',10,y);doc.setFont('helvetica','normal');
+  var NUM1={3:1,5:1,6:1,7:1},NUM2={2:1,3:1,4:1,5:1};var st={font:'helvetica',fontSize:8,cellPadding:1.6,overflow:'linebreak',textColor:[0,0,0],lineColor:[225,225,225],lineWidth:0.1},hs={fillColor:[30,41,59],textColor:255,fontStyle:'bold',fontSize:8};function bn(M){return function(d){if(d.section==='body'&&M[d.column.index]){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=[0,0,0];d.cell.styles.fontSize=8.5}}}
   doc.autoTable({startY:y+2,margin:{left:10,right:10,top:10,bottom:10},head:[['Cód.','Item (nota fiscal)','Embalagem','Comprado (un.)','Produto vendido (vinculado)','Vendido (un.)','Venda (USD)','Diferença']],
     body:neg.map(function(r){return [r.cod,r.desc,r.tipo+(r.tipo==='Unidade'?'':' × '+r.unid),num(r.un),r.pn||'',num(r.vq),usd(r.vt),num(r.dif)]}),
-    styles:st,headStyles:hs,alternateRowStyles:{fillColor:[250,242,242]},columnStyles:{0:{cellWidth:30},1:{cellWidth:62},2:{cellWidth:24},3:{halign:'right',cellWidth:20},4:{cellWidth:62},5:{halign:'right',cellWidth:20},6:{halign:'right',cellWidth:24},7:{halign:'right',cellWidth:20}}});
+    styles:st,headStyles:hs,alternateRowStyles:{fillColor:[244,246,250]},didParseCell:bn(NUM1),columnStyles:{0:{cellWidth:30},1:{cellWidth:62},2:{cellWidth:24},3:{halign:'right',cellWidth:20},4:{cellWidth:62},5:{halign:'right',cellWidth:20},6:{halign:'right',cellWidth:24},7:{halign:'right',cellWidth:20}}});
   var y2=doc.lastAutoTable.finalY+8;if(y2>185){doc.addPage();y2=14}
-  doc.setFontSize(10.5);doc.setFont(undefined,'bold');doc.text('Parte 2 — Vendas sem item na nota ('+sem.length+') — ordenado por valor vendido',10,y2);doc.setFont(undefined,'normal');
+  doc.setFontSize(11.5);doc.setFont('helvetica','bold');doc.text('Parte 2 — Vendas sem item na nota ('+sem.length+') — ordenado por valor vendido',10,y2);doc.setFont('helvetica','normal');
   doc.autoTable({startY:y2+2,margin:{left:10,right:10,top:10,bottom:10},head:[['Produto vendido','Código de barras','Comprado (un.)','Vendido (un.)','Venda (USD)','Diferença']],
     body:sem.map(function(v){return [v.nome,String(v.upc),'0',num(v.q),usd(v.t),'-'+num(v.q)]}),
-    styles:st,headStyles:hs,alternateRowStyles:{fillColor:[250,242,242]},columnStyles:{1:{cellWidth:36},2:{halign:'right',cellWidth:26},3:{halign:'right',cellWidth:26},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:26}}});
+    styles:st,headStyles:hs,alternateRowStyles:{fillColor:[244,246,250]},didParseCell:bn(NUM2),columnStyles:{1:{cellWidth:36},2:{halign:'right',cellWidth:26},3:{halign:'right',cellWidth:26},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:26}}});
   doc.save('Negativos_'+nome.replace(/\s/g,'_')+'_'+((FA.de||'todos'))+'.pdf');faToast('PDF dos negativos gerado — '+nome);
 }
 })();
