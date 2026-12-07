@@ -281,11 +281,17 @@ function lerNotas(f){
       var cM=idx('moms market qty'),cF=idx('fresh market qty'),cH=idx('hjm #51 qty'),cT=idx('mot 3 qty'),cV=idx('minivida qty');
       dados[ym]={};
       for(var j=h+1;j<rows.length;j++){var r=rows[j];if(!r[0]||String(r[0]).trim().toUpperCase()==='TOTAL')continue;
-        dados[ym][key(r[0])]={cod:String(r[0]).trim(),desc:String(r[1]||'').trim(),moms:+r[cM]||0,fresh:+r[cF]||0,hjm:+r[cH]||0,mot3:+r[cT]||0,minivida:+r[cV]||0};n++}
+        var kk=key(r[0]),pv=dados[ym][kk]||{cod:String(r[0]).trim(),desc:String(r[1]||'').trim(),moms:0,fresh:0,hjm:0,mot3:0,minivida:0};
+        pv.moms+=+r[cM]||0;pv.fresh+=+r[cF]||0;pv.hjm+=+r[cH]||0;pv.mot3+=+r[cT]||0;pv.minivida+=+r[cV]||0;dados[ym][kk]=pv;n++}
     });
     if(!n){faToast('Não encontrei itens. Use a planilha INVOICE_DETAILS com abas MM-AAAA.');return}
-    var updates={};Object.keys(dados).forEach(function(ym){updates['notas/'+ym]=dados[ym]});
-    return FB('').update(updates).then(function(){FA.notas=null;faToast(n+' linhas de notas importadas ('+Object.keys(dados).length+' meses)');renderHomeTabFresh(FA.body)});
+    /* SOMA com o que já existe no mês (não substitui). Itens com o mesmo código têm as quantidades somadas. */
+    var updates={},meses=Object.keys(dados),CAMPOS=['moms','fresh','hjm','mot3','minivida'];
+    return Promise.all(meses.map(function(ym){return FB('notas/'+ym).once('value').then(function(snap){
+      var ex=snap.val()||{};
+      Object.keys(dados[ym]).forEach(function(k){var a=dados[ym][k],b=ex[k],it=b?Object.assign({},b):{cod:a.cod,desc:a.desc};
+        if(!it.desc)it.desc=a.desc;CAMPOS.forEach(function(c){it[c]=(+(b&&b[c])||0)+(+a[c]||0)});updates['notas/'+ym+'/'+k]=it});
+    })})).then(function(){return FB('').update(updates)}).then(function(){FA.notas=null;faToast(n+' linhas de notas somadas ('+meses.length+' meses)');renderHomeTabFresh(FA.body)});
   }).catch(function(e){faToast('Erro ao ler a planilha: '+e.message)});
 }
 function perguntaPeriodo(){
