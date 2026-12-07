@@ -115,7 +115,7 @@ window.renderHomeTabFresh=function(body){
   '<div class="fa-k"><div><b>'+FA.rows.length+'</b><span>Itens comprados no período</span></div><div><b>'+comPar+'</b><span>Itens vinculados</span></div><div><b style="color:#b00020">'+(FA.rows.length-comPar)+'</b><span>Sem vínculo</span></div><div onclick="FAx.verVendas()" style="cursor:pointer;border-color:#1d9e75" title="Clique para ver todos os produtos vendidos"><b>'+usd(FA.vendaTotal)+'</b><span>Vendas no período (USD) · <u>ver produtos</u></span></div></div>'+
   '<div class="fa-card"><div class="fa-row"><div style="flex:2"><label class="fa-lb">Filtrar por nome ou código (compras e vendas)</label><input class="fa-in" id="fa-q" placeholder="compra ou venda — ex.: gerber, cheerios, BC03, 016000487697" value="'+esc(FA.busca)+'" oninput="FAx.busca(this.value)"></div>'+
   '<div style="flex:0 0 auto"><label class="fa-lb">&nbsp;</label><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(FA.somenteSemPar?'checked':'')+' onchange="FAx.semPar(this.checked)"> só sem vínculo</label></div></div>'+
-  '<div class="fa-row" style="margin-top:10px"><button class="fa-btn sm g" onclick="FAx.todos(true)">Marcar filtrados</button>'+((FA.nm&&FA.nm.length>1)?'<button class="fa-btn sm g" onclick="FAx.togM()">'+(FA.showM?'Ocultar meses':'Mostrar meses')+'</button>':'')+'<button class="fa-btn sm g" onclick="FAx.todos(false)">Limpar marcação</button><button class="fa-btn sm g" onclick="FAx.embLote()">Editar embalagem em lote</button><button class="fa-btn sm" onclick="FAx.selProd()">Selecionar produtos (compra / venda)'+(selCount()||selVCount()?' · '+selCount()+' / '+selVCount():'')+'</button>'+(FA.soSel&&selCount()?'<button class="fa-btn sm g" onclick="FAx.verTodos()">Mostrar todos</button>':'')+
+  '<div class="fa-row" style="margin-top:10px"><button class="fa-btn sm g" onclick="FAx.todos(true)">Marcar filtrados</button>'+((FA.nm&&FA.nm.length>1)?'<button class="fa-btn sm g" onclick="FAx.togM()">'+(FA.showM?'Ocultar meses':'Mostrar meses')+'</button>':'')+'<button class="fa-btn sm g" onclick="FAx.todos(false)">Limpar marcação</button><button class="fa-btn sm g" onclick="FAx.embLote()">Editar embalagem em lote</button><button class="fa-btn sm ok" onclick="FAx.selProd()">📑 Relatório por produto (mensal)</button><button class="fa-btn sm" onclick="FAx.selProd()">Selecionar produtos (compra / venda)'+(selCount()||selVCount()?' · '+selCount()+' / '+selVCount():'')+'</button>'+(FA.soSel&&selCount()?'<button class="fa-btn sm g" onclick="FAx.verTodos()">Mostrar todos</button>':'')+
   '<button class="fa-btn sm" style="background:#7a1f1f;color:#fff;border-color:#7a1f1f" onclick="FAx.pdfNeg()">PDF dos negativos — '+LOJAS[FA.loja]+'</button> <button class="fa-btn sm ok" onclick="FAx.pdf()">PDF ('+(selCount()||'filtrados')+')</button><button class="fa-btn sm ok" onclick="FAx.xls()">Excel ('+(selCount()||'filtrados')+')</button><button class="fa-btn sm" onclick="FAx.audit()" title="Planilha com resumo, total geral, totais anuais e uma aba por mês">Relatório de auditoria — '+LOJAS[FA.loja]+'</button></div></div>'+
   vendasBuscaHtml()+vendasSelHtml()+
   '<div class="fa-card"><div class="fa-tw" style="max-height:84vh;overflow:auto;padding-bottom:8px"><table class="fa-t"><thead><tr><th></th><th>Cód.</th><th>Item (nota fiscal)</th><th>Qtd na nota'+(mcolsT().length?' (total)':'')+'</th>'+mheads()+'<th>Comprado em / unidades por embalagem</th><th>Total em unidades</th><th>Produto nas vendas</th><th>Qtd vendida</th><th>Venda (USD)</th><th>Diferença</th></tr></thead><tbody>'+
@@ -219,7 +219,7 @@ function abrirSel(){
   md.innerHTML='<div style="width:min(900px,100%)"><h3 style="margin:0 0 4px">Selecionar produtos</h3><div style="font-size:12px;color:#7a746b;margin-bottom:10px">Marque os itens de <b>compra</b> (notas) e de <b>venda</b>. Use o filtro de cada lado. Os marcados de compra entram nos relatórios PDF/Excel; os de venda aparecem em um quadro próprio. Com 1 de cada, dá para vincular os dois.</div>'+
   '<div class="fa-row" style="align-items:flex-start"><div style="min-width:280px"><label class="fa-lb">Produtos de compra (<span id="sc-n"></span>)</label><input class="fa-in" id="sc-q" placeholder="filtrar compra"><div style="margin:6px 0"><button class="fa-btn sm g" id="sc-all">Marcar filtrados</button> <button class="fa-btn sm g" id="sc-none">Limpar</button></div><div id="sc-l" style="max-height:44vh;overflow:auto;border:1px solid #eee;border-radius:10px"></div></div>'+
   '<div style="min-width:280px"><label class="fa-lb">Produtos de venda — '+LOJAS[FA.loja]+' (<span id="sv-n"></span>)</label><input class="fa-in" id="sv-q" placeholder="filtrar venda"><div style="margin:6px 0"><button class="fa-btn sm g" id="sv-all">Marcar filtrados</button> <button class="fa-btn sm g" id="sv-none">Limpar</button></div><div id="sv-l" style="max-height:44vh;overflow:auto;border:1px solid #eee;border-radius:10px"></div></div></div>'+
-  '<div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="s-ok">Aplicar</button><button class="fa-btn" id="s-vinc">Vincular 1 compra ↔ 1 venda</button><button class="fa-btn g" id="s-c">Fechar</button></div></div>';
+  '<div class="fa-row" style="margin-top:12px"><button class="fa-btn ok" id="s-ok">Aplicar</button><button class="fa-btn ok" id="s-rel" style="background:#7a1f1f;border-color:#7a1f1f">📑 Gerar relatório mensal (PDF)</button><button class="fa-btn" id="s-vinc">Vincular 1 compra ↔ 1 venda</button><button class="fa-btn g" id="s-c">Fechar</button></div></div>';
   document.body.appendChild(md);
   var $m=function(s){return md.querySelector(s)};
   function lc(){var q=norm($m('#sc-q').value);return FA.rows.filter(function(r){return !q||norm(r.cod+' '+r.desc).indexOf(q)>=0})}
@@ -236,6 +236,7 @@ function abrirSel(){
   $m('#sv-all').onclick=function(){lv().forEach(function(p){FA.selV[p.upc]=true});pinta()};$m('#sv-none').onclick=function(){FA.selV={};pinta()};
   $m('#s-c').onclick=function(){md.remove();redraw()};
   $m('#s-ok').onclick=function(){FA.soSel=selCount()>0;md.remove();redraw()};
+  $m('#s-rel').onclick=function(){if(!selCount()&&!selVCount()){faToast('Marque ao menos 1 produto');return}try{gerarPdfProd()}catch(e){faToast('Erro ao gerar: '+e.message)}};
   $m('#s-vinc').onclick=function(){
     var cs=Object.keys(FA.sel).filter(function(k){return FA.sel[k]}),us=Object.keys(FA.selV).filter(function(k){return FA.selV[k]});
     if(cs.length!==1||us.length!==1){faToast('Marque exatamente 1 item de compra e 1 de venda');return}
@@ -264,7 +265,7 @@ var FAx=window.FAx={
   embTipo:function(c,t){var r=FA.rows.filter(function(x){return x.c===c})[0];salvaEmb(c,t,t==='Unidade'?1:Math.max(1,r?r.unid:1))},
   embQtd:function(c,v){var r=FA.rows.filter(function(x){return x.c===c})[0],q=Math.max(1,Math.round(+v)||1),t=r?r.tipo:'Caixa';if(t==='Unidade'&&q>1)t='Caixa';salvaEmb(c,t,q)},
   embLote:function(){embLote()},selProd:function(){abrirSel()},verVendas:function(){abrirVendas()},histVenda:function(u){histVenda(u)},togM:function(){FA.showM=!FA.showM;redraw()},histTodos:function(){histVendasTodos()},histXls:function(){histXls()},verTodos:function(){FA.soSel=false;redraw()},
-  pdf:function(){gerarPdf()},pdfNeg:function(){gerarPdfNeg()},xls:function(){gerarXls()},
+  pdfProd:function(){gerarPdfProd()},pdf:function(){gerarPdf()},pdfNeg:function(){gerarPdfNeg()},xls:function(){gerarXls()},
   lerNotas:function(f){lerNotas(f)},lerVendas:function(f,loja,mes){lerVendas(f,loja,mes)}
 };
 function abrirArquivo(cb){var i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.style.display='none';i.onchange=function(){if(i.files[0])cb(i.files[0]);i.remove()};document.body.appendChild(i);i.click()}
@@ -469,6 +470,65 @@ function gerarPdfNeg(){
     body:sem.map(function(v){return [v.nome,String(v.upc),'0',num(v.q),usd(v.t),'-'+num(v.q)]}),
     styles:st,headStyles:hs,alternateRowStyles:{fillColor:[244,246,250]},didParseCell:bn(NUM2),columnStyles:{1:{cellWidth:36},2:{halign:'right',cellWidth:26},3:{halign:'right',cellWidth:26},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:26}}});
   doc.save('Negativos_'+nome.replace(/\s/g,'_')+'_'+((FA.de||'todos'))+'.pdf');faToast('PDF dos negativos gerado — '+nome);
+}
+
+/* ---- Relatório mensal por produto (itens marcados em "Selecionar produtos") ---- */
+function prodBlocos(){
+  var vs=(FA.vendas||{})[FA.loja]||{},sel=FA.rows.filter(function(r){return FA.sel[r.c]}),par={};
+  function f(x){while(par[x]!==x)x=par[x]=par[par[x]];return x}
+  function nodo(x){if(!par[x])par[x]=x}
+  function une(a,b){nodo(a);nodo(b);var x=f(a),y=f(b);if(x!==y)par[y]=x}
+  sel.forEach(function(r){nodo('r:'+r.c);(r.ups||[]).forEach(function(u){une('r:'+r.c,'u:'+u.upc)})});
+  var G={},usados={};
+  sel.forEach(function(r){var k=f('r:'+r.c);G[k]=G[k]||{rows:[],upcs:{}};G[k].rows.push(r);(r.ups||[]).forEach(function(u){G[k].upcs[u.upc]=u.nome||'';usados[u.upc]=1})});
+  var pv=produtosVendas(),nomeV={};pv.forEach(function(p){nomeV[p.upc]=p.nome});
+  var out=Object.keys(G).map(function(k){return G[k]});
+  Object.keys(FA.selV||{}).filter(function(u){return FA.selV[u]&&!usados[u]}).forEach(function(u){var o={rows:[],upcs:{}};o.upcs[u]=nomeV[u]||'';out.push(o)});
+  var pp=per(),de=pp[0],ate=pp[1],any={};
+  out.forEach(function(g){
+    g.comp={};g.q={};g.t={};
+    g.rows.forEach(function(r){Object.keys(r.mm||{}).forEach(function(m){if((de&&m<de)||(ate&&m>ate))return;var v=(+r.mm[m]||0)*(+r.unid||1);if(v){g.comp[m]=(g.comp[m]||0)+v;any[m]=1}})});
+    Object.keys(g.upcs).forEach(function(u){Object.keys(vs).forEach(function(m){if((de&&m<de)||(ate&&m>ate))return;var x=vs[m][u];if(x){g.q[m]=(g.q[m]||0)+(+x.q||0);g.t[m]=(g.t[m]||0)+(+x.t||0);if(+x.q||+x.t)any[m]=1}})});
+    var nv=[];Object.keys(g.upcs).forEach(function(u){var n=g.upcs[u]||nomeV[u];if(n&&nv.indexOf(n)<0)nv.push(n)});g.nv=nv;
+    g.nc=g.rows.map(function(r){return r.desc});
+    g.tc=0;g.tq=0;g.tt=0;Object.keys(g.comp).forEach(function(m){g.tc+=g.comp[m]});Object.keys(g.q).forEach(function(m){g.tq+=g.q[m]});Object.keys(g.t).forEach(function(m){g.tt+=g.t[m]});
+  });
+  var ks=Object.keys(any).sort(),ms=[];
+  if(ks.length){var y=+ks[0].slice(0,4),mo=+ks[0].slice(5),ye=+ks[ks.length-1].slice(0,4),me=+ks[ks.length-1].slice(5);while(y<ye||(y===ye&&mo<=me)){ms.push(y+'-'+String(mo).padStart(2,'0'));mo++;if(mo>12){mo=1;y++}}}
+  return {blocos:out,ms:ms};
+}
+function gerarPdfProd(){
+  if(!FA.rows||!FA.rows.length){faToast('Sem dados carregados');return}
+  var B=prodBlocos();if(!B.blocos.length){faToast('Marque ao menos 1 produto em "Selecionar produtos"');return}
+  var ms=B.ms,nome=LOJAS[FA.loja],doc=new jspdf.jsPDF('l','mm','a4');doc.setTextColor(0);
+  var st={font:'helvetica',fontSize:8,cellPadding:1.6,overflow:'linebreak',textColor:[0,0,0],lineColor:[225,225,225],lineWidth:0.1},hs={fillColor:[30,41,59],textColor:255,fontStyle:'bold',fontSize:8};
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Relatório por produto — compras × vendas — '+nome,10,12);doc.setFont('helvetica','normal');doc.setFontSize(9);
+  var l1=doc.splitTextToSize('Período: '+(ms.length?mlab(ms[0])+' a '+mlab(ms[ms.length-1]):'sem movimento')+' · Unidades (compra = qtd × embalagem; vendas = PDV por código de barras) · Diferença = comprado − vendido (negativo = vendeu mais do que há compra registrada).',277);doc.text(l1,10,18);
+  var y=18+l1.length*4+2,TC=0,TQ=0,TT=0;
+  B.blocos.forEach(function(g){TC+=g.tc;TQ+=g.tq;TT+=g.tt});
+  var neg={2:1,3:1,4:1,5:1};
+  doc.autoTable({startY:y,margin:{left:10,right:10,top:10,bottom:12},head:[['Produto (compra) | Venda PDV','Comprado','Vendido','Diferença','Venda US$']],
+    body:B.blocos.map(function(g){return [(g.nc.join(' + ')||'sem item de compra')+'  |  '+(g.nv.join(' + ')||'sem venda vinculada'),num(g.tc),num(g.tq),num(g.tc-g.tq),usd(g.tt)]}).concat([['TOTAL',num(TC),num(TQ),num(TC-TQ),usd(TT)]]),
+    styles:st,headStyles:hs,alternateRowStyles:{fillColor:[244,246,250]},columnStyles:{0:{cellWidth:157},1:{halign:'right',cellWidth:25},2:{halign:'right',cellWidth:25},3:{halign:'right',cellWidth:25},4:{halign:'right',cellWidth:35}},
+    didParseCell:function(d){if(d.section==='body'&&d.column.index>0){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=(d.column.index===3&&/^-/.test(String(d.cell.raw)))?[185,28,28]:[0,0,0]}}});
+  if(ms.length){
+    doc.addPage();y=12;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Detalhe mensal — '+nome,10,y);y+=4;
+    var n=ms.length,cw=Math.max(8,Math.min(14,(277-26-16)/n)),fs=n>14?6.5:7.5;
+    B.blocos.forEach(function(g){
+      var tit=doc.splitTextToSize((g.nc.join(' + ')||'sem item de compra')+'   |   Venda PDV: '+(g.nv.join(' + ')||'sem venda vinculada'),277);
+      if(y+tit.length*4+34>196){doc.addPage();y=12}
+      doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(0);doc.text(tit,10,y+4);y+=tit.length*4+5;
+      var dif=function(m){return (g.comp[m]||0)-(g.q[m]||0)},cs={0:{cellWidth:26,fontStyle:'bold'}};
+      for(var i=1;i<=n;i++)cs[i]={halign:'right',cellWidth:cw};cs[n+1]={halign:'right',cellWidth:16,fontStyle:'bold'};
+      doc.autoTable({startY:y,margin:{left:10,right:10,top:10,bottom:12},head:[[''].concat(ms.map(mlab),['Total'])],
+        body:[['Comprado'].concat(ms.map(function(m){return g.comp[m]?num(g.comp[m]):''}),[num(g.tc)]),['Vendido'].concat(ms.map(function(m){return g.q[m]?num(g.q[m]):''}),[num(g.tq)]),['Diferença'].concat(ms.map(function(m){return (g.comp[m]||g.q[m])?num(dif(m)):''}),[num(g.tc-g.tq)]),['Venda US$'].concat(ms.map(function(m){return g.t[m]?usd(g.t[m]).replace(/\.\d+$/,''):''}),[usd(g.tt).replace(/\.\d+$/,'')])],
+        styles:{font:'helvetica',fontSize:fs,cellPadding:1.2,textColor:[0,0,0],lineColor:[225,225,225],lineWidth:0.1,fontStyle:'bold'},headStyles:{fillColor:[30,41,59],textColor:255,fontStyle:'bold',fontSize:fs},columnStyles:cs,
+        didParseCell:function(d){if(d.section==='body'){d.cell.styles.textColor=[0,0,0];if(d.row.index===3)d.cell.styles.fontStyle='normal';if(d.row.index===2&&/^-/.test(String(d.cell.raw)))d.cell.styles.textColor=[185,28,28]}}});
+      y=doc.lastAutoTable.finalY+8;
+    });
+  }
+  var np=doc.internal.getNumberOfPages();for(var p=1;p<=np;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(0);doc.text('Masha Group — Auditoria '+nome,10,205);doc.text('Página '+p+' de '+np,287,205,{align:'right'})}
+  doc.save('Relatorio_por_produto_'+nome.replace(/\s/g,'_')+'.pdf');faToast('Relatório gerado — '+B.blocos.length+' produto(s)');
 }
 })();
 
