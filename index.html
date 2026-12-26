@@ -344,7 +344,7 @@ body.desk .fd-grid{grid-template-columns:repeat(4,1fr)}
 </div>
     <div class="profile-card" onclick="rvAbrir()">
 <div class="p-ico">🎆</div>
-<div><div class="p-lb">Réveillon Cali</div><div class="p-sub">Mesas e convidados do Réveillon (com senha)</div></div>
+<div><div class="p-lb rv-lb">Réveillon Cali</div><div class="p-sub">Mesas e convidados do Réveillon (com senha)</div></div>
 </div>
 <button class="back-link" onclick="goTo('s-unidade')">‹ Trocar unidade</button>
   </div>
@@ -753,6 +753,7 @@ function aplicarTemaUnidade(){
   const u=getUnidadeAtual();
   document.body.classList.toggle('tema-texas', u==='Texas Country Bar');
   document.body.classList.toggle('tema-cali', u!=='Texas Country Bar');
+  rvAtualizarCard();
 }
 function escolherUnidade(u){
   salvarUnidadeAtiva(u);
@@ -764,12 +765,16 @@ function escolherUnidade(u){
 
 /* ================= NAV ================= */
 /* ===== Réveillon Cali (senha 000813) ===== */
+function rvEhTexas(){ try{ return getUnidadeAtual()==='Texas Country Bar'; }catch(e){ return false; } }
+function rvNome(){ return rvEhTexas() ? 'Réveillon Texas' : 'Réveillon Cali'; }
+function rvArq(){ return rvEhTexas() ? 'reveillon-texas.html' : 'reveillon-cali.html'; }
+function rvAtualizarCard(){ var n=rvNome(); document.querySelectorAll('.rv-lb').forEach(function(e){ e.textContent=n; }); }
 function rvAbrir(){
   if(sessionStorage.getItem('rvOk')==='1'){ rvMostrar(); return; }
   var old=document.getElementById('rv-pw'); if(old) old.remove();
   var ov=document.createElement('div'); ov.id='rv-pw';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
-  ov.innerHTML='<div style="background:#fff;color:#222;border-radius:14px;padding:20px;max-width:340px;width:100%"><div style="font-weight:700;font-size:17px;margin-bottom:10px">Réveillon Cali</div><input id="rv-pw-i" type="password" placeholder="Senha" autocomplete="off" style="width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px;box-sizing:border-box"><button id="rv-pw-ok" style="width:100%;padding:12px;font-weight:700;margin-bottom:8px">Entrar</button><button id="rv-pw-cn" style="width:100%;padding:8px;background:none;border:none;color:#777">Cancelar</button></div>';
+  ov.innerHTML='<div style="background:#fff;color:#222;border-radius:14px;padding:20px;max-width:340px;width:100%"><div style="font-weight:700;font-size:17px;margin-bottom:10px">'+rvNome()+'</div><input id="rv-pw-i" type="password" placeholder="Senha" autocomplete="off" style="width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px;box-sizing:border-box"><button id="rv-pw-ok" style="width:100%;padding:12px;font-weight:700;margin-bottom:8px">Entrar</button><button id="rv-pw-cn" style="width:100%;padding:8px;background:none;border:none;color:#777">Cancelar</button></div>';
   document.body.appendChild(ov);
   var i=document.getElementById('rv-pw-i'); setTimeout(function(){i.focus();},50);
   var go=function(){ if(i.value.trim().toLowerCase()==='lisiane'||i.value==='000813'){ sessionStorage.setItem('rvOk','1'); ov.remove(); rvMostrar(); } else { toast('Senha incorreta'); i.value=''; i.focus(); } };
@@ -780,7 +785,7 @@ function rvMostrar(){
   var old=document.getElementById('rv-frame-box'); if(old) old.remove();
   var b=document.createElement('div'); b.id='rv-frame-box';
   b.style.cssText='position:fixed;inset:0;background:#fff;z-index:9998;display:flex;flex-direction:column';
-  b.innerHTML='<div style="padding:8px 12px;background:#0f2a1d;color:#fff;display:flex;align-items:center;gap:10px;font-family:system-ui"><button onclick="document.getElementById(\'rv-frame-box\').remove()" style="padding:6px 12px">‹ Voltar</button><b>Réveillon Cali — equipe</b></div><iframe src="reveillon-cali.html?painel=1&t='+Date.now()+'" style="flex:1;border:0;width:100%"></iframe>';
+  b.innerHTML='<div style="padding:8px 12px;background:#0f2a1d;color:#fff;display:flex;align-items:center;gap:10px;font-family:system-ui"><button onclick="document.getElementById(\'rv-frame-box\').remove()" style="padding:6px 12px">‹ Voltar</button><b>'+rvNome()+' — equipe</b></div><iframe src="'+rvArq()+'?painel=1&t='+Date.now()+'" style="flex:1;border:0;width:100%"></iframe>';
   document.body.appendChild(b);
 }
 function goTo(id){
@@ -1712,7 +1717,7 @@ function renderHomeTabVisao(perfil, body){
       '</div>'+
       '<div class="admin-grid">'+
         '<div class="admin-card" onclick="goTo(\'s-custos\')"><div class="admin-ico" style="background:var(--am-l);color:var(--am)">💰</div><div class="admin-lb">Custos</div></div>'+
-        '<div class="admin-card" onclick="rvAbrir()"><div class="admin-ico" style="background:var(--am-l);color:var(--am)">🎆</div><div class="admin-lb">Réveillon Cali</div></div>'+
+        '<div class="admin-card" onclick="rvAbrir()"><div class="admin-ico" style="background:var(--am-l);color:var(--am)">🎆</div><div class="admin-lb">'+rvNome()+'</div></div>'+
         '<div class="admin-card" onclick="goTo(\'s-notas-fiscais\')"><div class="admin-ico" style="background:var(--or-l);color:var(--or)">🧾</div><div class="admin-lb">Notas Fiscais</div></div>'+
         '<div class="admin-card" onclick="goTo(\'s-gerentes\')"><div class="admin-ico" style="background:var(--pu-l);color:var(--pu)">👥</div><div class="admin-lb">Gerentes</div></div>'+
         '<div class="admin-card" onclick="goTo(\'s-vendas-import\')"><div class="admin-ico" style="background:var(--gr-l);color:var(--gr)">📊</div><div class="admin-lb">Importar Vendas</div></div>'+
