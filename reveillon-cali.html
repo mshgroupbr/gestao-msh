@@ -90,7 +90,7 @@ footer a{color:var(--o)}
 <div class="course"><h3>Entrada</h3><p>Serviço à mesa.</p></div>
 <div class="course"><h3>Prato Principal</h3><p>Serviço à mesa.</p></div>
 <div class="course"><h3>Sweet Celebration</h3><p>Sobremesas e doces da virada.</p></div>
-<div class="price">R$ 1.290 <small>POR PESSOA · 1º LOTE · BEBIDAS INCLUÍDAS</small></div></div></div>
+<div class="price">R$ 859 <small>POR PESSOA · 1º LOTE · BEBIDAS INCLUÍDAS</small></div></div></div>
 
 <section id="mesas"><div class="eyebrow" style="color:var(--o2)">Reservas</div><h2>Escolha a sua mesa</h2><div class="rule"></div>
 <div class="legend"><span><i style="background:#2f7d4f"></i>Disponível</span><span><i style="background:#e08a00"></i>Em análise</span><span><i style="background:#c0392b"></i>Vendida</span><span><i style="background:#B8934A"></i>Selecionada</span><span><i style="background:#aaa"></i>Indisponível</span></div>
@@ -104,7 +104,7 @@ footer a{color:var(--o)}
 
 <section id="duvidas"><div class="eyebrow" style="color:var(--o2)">Dúvidas</div><h2>Perguntas frequentes</h2><div class="rule"></div>
 <details><summary>Como funciona a reserva?</summary><p>Você escolhe a mesa no mapa, envia a mensagem pelo WhatsApp e a nossa equipe confirma. A reserva é garantida mediante pagamento antecipado via Pix.</p></details>
-<details><summary>O valor é por pessoa?</summary><p>Sim. R$ 1.290 por pessoa no 1º lote, com bebidas incluídas. O total da mesa aparece ao selecioná-la.</p></details>
+<details><summary>O valor é por pessoa?</summary><p>Sim. R$ 859 por pessoa no 1º lote, com bebidas incluídas. O total da mesa aparece ao selecioná-la.</p></details>
 <details><summary>Todas as mesas têm vista para os fogos?</summary><p>O Cali fica de frente para o mar, na Meia Praia. As mesas do deck e as mais próximas da beira-mar têm a vista mais aberta; a equipe ajuda a escolher.</p></details>
 <details><summary>A reserva já está garantida ao enviar a mensagem?</summary><p>Não. A mesa fica em análise até a confirmação da equipe e do pagamento antecipado.</p></details>
 <details><summary>Qual o horário?</summary><p>Das 20h às 02h, com DJ California.</p></details></section>
@@ -120,7 +120,7 @@ footer a{color:var(--o)}
 <div class="toast" id="toast"></div>
 
 <script>
-const DB='https://cozinha-pro-194a7-default-rtdb.firebaseio.com/reveillon2027',WA='5547989251991',PRECO=1290,PIN='2202';
+const DB='https://cozinha-pro-194a7-default-rtdb.firebaseio.com/reveillon2027',WA='5547989251991',PRECO=859,PIN='2202';
 const k=1100/700;
 const D0={27:['c',190,487,28,6],28:['r',166,559,77,41,6],29:['r',206,642,36,34,4],30:['r',206,696,36,36,4],31:['r',206,748,36,36,4],
 32:['d',165,658,22,4],33:['d',165,720,22,4],34:['d',165,783,22,4],35:['d',165,845,22,4],
@@ -154,7 +154,7 @@ svg.addEventListener('click',e=>{const el=e.target.closest('.mesa');if(!el||move
  if(st(n)!='livre'){toast(st(n)=='indisponivel'?'Mesa indisponível':st(n)=='solicitada'?'Mesa em análise':'Mesa já vendida');return}
  sel=n;pintar();abrir(n)});
 function abrir(n){const p=pax(n);document.getElementById('sh-t').textContent='Mesa '+n;
- document.getElementById('sh-s').textContent='Capacidade: até '+p+' pessoas · R$ 1.290 por pessoa, bebidas incluídas';
+ document.getElementById('sh-s').textContent='Capacidade: até '+p+' pessoas · R$ 859 por pessoa, bebidas incluídas';
  const s=document.getElementById('f-p');s.innerHTML='';for(let i=1;i<=p;i++)s.innerHTML+=`<option ${i==p?'selected':''}>${i}</option>`;
  s.onchange=tot;tot();document.getElementById('sh').classList.add('on')}
 function convCampos(){const q=+document.getElementById('f-p').value,box=document.getElementById('f-conv');const v=[...box.querySelectorAll('input')].map(i=>i.value);box.innerHTML='';
