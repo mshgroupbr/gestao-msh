@@ -40,8 +40,15 @@ const FL=[['todas','Todas'],['faltam','Faltam chegar'],['completas','Completas']
 document.getElementById('fl').innerHTML=FL.map(f=>`<button data-f="${f[0]}" onclick="setF('${f[0]}')">${f[1]}</button>`).join('');
 function setF(f){filtro=f;draw()}
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-function guests(e){const cv=Array.isArray(e.convidados)?e.convidados.slice():Object.values(e.convidados||{});const p=parseInt(e.pessoas,10)||0;const r=cv.map(n=>({n,x:0}));for(let i=cv.length;i<p;i++)r.push({n:'Convidado '+(i+1)+' (sem nome)',x:1});return r}
-function info(n){const e=mesas[n],r=rec[n]||{},c=r.c||{},gs=guests(e);let ch=0;gs.forEach((g,i)=>{if(c['g'+i])ch++});const p=parseInt(e.pessoas,10)||0;const nomes=(Array.isArray(e.convidados)?e.convidados:Object.values(e.convidados||{})).length;
+const nz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const fone=x=>(String(x).match(/\d/g)||[]).length>=8;
+function guests(e){let cv=Array.isArray(e.convidados)?e.convidados.slice():Object.values(e.convidados||{});cv=cv.filter(n=>n&&!fone(n));const p=parseInt(e.pessoas,10)||0;const t=nz(e.nome),t1=t.split(' ')[0];
+ const has=cv.some(n=>{const z=nz(n);return z==t||z.split(' ')[0]==t1||t.indexOf(z)>=0||z.indexOf(t)>=0});
+ const r=cv.map(n=>({n,x:0,t:0}));
+ if(t&&!has&&(!p||cv.length<p))r.unshift({n:String(e.nome).replace(/\s*\(.*?\)\s*/g,' ').trim(),x:0,t:1});
+ for(let i=r.length;i<p;i++)r.push({n:'Convidado '+(i+1)+' (sem nome)',x:1,t:0});
+ const seen={};r.forEach((g,i)=>{let k=g.x?'s'+i:'n_'+nz(g.n).replace(/ /g,'_');if(seen[k])k+='_'+i;seen[k]=1;g.k=k});return r}
+function info(n){const e=mesas[n],r=rec[n]||{},c=r.c||{},gs=guests(e);let ch=0;gs.forEach(g=>{if(c[g.k])ch++});const p=parseInt(e.pessoas,10)||0;const nomes=gs.filter(g=>!g.x).length;
  const pend=[];if(!nomes)pend.push('sem nomes');else if(p&&nomes<p)pend.push('faltam '+(p-nomes)+' nome(s)');if(p&&nomes>p)pend.push('nomes acima da lotação');if(!p)pend.push('nº de pessoas vazio');
  return{gs,ch,tot:gs.length,pend,c,r}}
 async function carregar(){try{const [m,r]=await Promise.all([fetch(BASE+'/mesas.json').then(x=>x.json()),fetch(BASE+'/recepcao.json').then(x=>x.json())]);if(busy)return;mesas={};for(const k in (m||{})){const s=(m[k]||{}).status;if(s=='reservada'||s=='solicitada')mesas[k]=m[k]}rec=r||{};document.getElementById('st').textContent='Atualizado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});draw()}catch(e){document.getElementById('st').textContent='Sem conexão — tentando de novo…'}}
@@ -52,13 +59,13 @@ function draw(){const q=document.getElementById('q').value.trim().toLowerCase();
   if(filtro=='faltam'&&comp)return;if(filtro=='completas'&&!comp)return;if(filtro=='pend'&&!I.pend.length)return;
   const cls=comp?'ok':I.ch?'part':(I.pend.length?'pend':'');
   h.push(`<div class="m ${cls}"><div class="mh"><div><span class="mn">Mesa ${esc(n)}</span>${e.status=='solicitada'?'<span class="tag w">solicitada</span>':''}${I.pend.map(p=>'<span class="tag r">'+esc(p)+'</span>').join('')}<div class="mr">${esc(e.nome||'—')}${e.garcom?' · garçom '+esc(e.garcom):''}</div></div><div style="text-align:right"><b style="font-size:20px">${I.ch}/${I.tot}</b><div class="mr">chegaram</div></div></div>`+
-  I.gs.map((g,i)=>`<label class="g ${I.c['g'+i]?'d':''} ${g.x?'x':''}"><input type="checkbox" ${I.c['g'+i]?'checked':''} onchange="tog('${n}',${i},this.checked)"><span>${esc(g.n)}</span>${I.c['g'+i]?'<small>'+new Date(I.c['g'+i]).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small>':''}</label>`).join('')+
+  I.gs.map(g=>`<label class="g ${I.c[g.k]?'d':''} ${g.x?'x':''}"><input type="checkbox" ${I.c[g.k]?'checked':''} onchange="tog('${n}','${g.k}',this.checked)"><span>${esc(g.n)}${g.t?' <small style="color:#888">(titular)</small>':''}</span>${I.c[g.k]?'<small>'+new Date(I.c[g.k]).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small>':''}</label>`).join('')+
   `<div class="act"><button class="p" onclick="todos('${n}',true)">Chegou a mesa toda</button><button onclick="todos('${n}',false)">Limpar</button></div><input class="ob" placeholder="Observação da recepção (atraso, pagamento…)" value="${esc(I.r.obs||'')}" onchange="obs('${n}',this.value)"></div>`)});
  document.getElementById('lst').innerHTML=h.join('')||'<p style="text-align:center;color:#777">Nenhuma mesa encontrada.</p>';
  document.getElementById('n1').textContent=C;document.getElementById('n2').textContent=T;document.getElementById('n3').textContent=T-C;document.getElementById('n4').textContent=MC+'/'+ns.length;document.getElementById('bar').style.width=(T?Math.round(C*100/T):0)+'%'}
 async function save(n,data){busy++;try{await fetch(BASE+'/recepcao/'+n+'.json',{method:'PATCH',body:JSON.stringify(data)})}catch(e){alert('Erro ao salvar. Verifique a internet.')}busy--}
-function tog(n,i,v){rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const t=v?Date.now():null;if(v)rec[n].c['g'+i]=t;else delete rec[n].c['g'+i];draw();save(n,{c:{['g'+i]:t}})}
-function todos(n,v){const gs=guests(mesas[n]);rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const o={};gs.forEach((g,i)=>{if(v){if(!rec[n].c['g'+i]){rec[n].c['g'+i]=Date.now()}o['g'+i]=rec[n].c['g'+i]}else{delete rec[n].c['g'+i];o['g'+i]=null}});draw();save(n,{c:o})}
+function tog(n,k,v){rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const t=v?Date.now():null;if(v)rec[n].c[k]=t;else delete rec[n].c[k];draw();save(n,{c:{[k]:t}})}
+function todos(n,v){const gs=guests(mesas[n]);rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const o={};gs.forEach(g=>{if(v){if(!rec[n].c[g.k]){rec[n].c[g.k]=Date.now()}o[g.k]=rec[n].c[g.k]}else{delete rec[n].c[g.k];o[g.k]=null}});draw();save(n,{c:o})}
 function obs(n,v){rec[n]=rec[n]||{};rec[n].obs=v;save(n,{obs:v||null})}
 function ini(){carregar();setInterval(carregar,15000)}if(ok)ini();
 </script></body></html>
