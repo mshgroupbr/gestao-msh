@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recepção · Réveillon 2027</title>
+<style>
+:root{--c:#2F4A37;--c2:#1f3326;--o:#D3B36B;--bg:#f3f5f2}
+body.tx{--c:#5A1F2B;--c2:#3b121b;--o:#C9963F;--bg:#f6f1ef}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:#222}
+header{background:var(--c);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+h1{margin:0;font-size:17px}h1 small{display:block;font-weight:400;color:var(--o);font-size:12px}
+.cnt{display:flex;gap:8px;margin-top:8px}.cnt div{flex:1;background:#ffffff1a;border-radius:8px;padding:6px 8px;text-align:center}.cnt b{display:block;font-size:20px}.cnt span{font-size:11px;opacity:.85}
+.bar{height:8px;background:#ffffff33;border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--o);width:0}
+.tools{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+input.s{width:100%;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:10px}
+.fl{display:flex;gap:6px;flex-wrap:wrap}.fl button{padding:8px 12px;border:1px solid var(--c);background:#fff;color:var(--c);border-radius:20px;font-size:13px}.fl button.on{background:var(--c);color:#fff}
+main{padding:0 12px 60px;display:grid;gap:10px}
+.m{background:#fff;border-radius:12px;padding:12px;border-left:6px solid #bbb;box-shadow:0 1px 3px #0002}
+.m.ok{border-left-color:#2e9e57}.m.part{border-left-color:#e0a21b}.m.pend{border-left-color:#c0392b}
+.mh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.mn{font-size:22px;font-weight:800;color:var(--c)}
+.mr{font-size:13px;color:#555}.tag{font-size:11px;padding:2px 7px;border-radius:10px;background:#eee;margin-left:4px}.tag.w{background:#fde7c8}.tag.r{background:#f9d4d0}
+.g{display:flex;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid #eee;font-size:16px}
+.g input{width:26px;height:26px;flex:none}.g.d span{text-decoration:line-through;color:#888}.g small{margin-left:auto;color:#888;font-size:11px}.g.x span{color:#999;font-style:italic}
+.act{display:flex;gap:8px;margin-top:8px}.act button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--c);background:#fff;color:var(--c);font-weight:700}
+.act button.p{background:var(--c);color:#fff}
+.ob{width:100%;margin-top:8px;padding:8px;font-size:14px;border:1px solid #ccc;border-radius:8px}
+#pin{position:fixed;inset:0;background:var(--c2);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:99}#pin input{font-size:24px;text-align:center;padding:10px;width:180px;border-radius:10px;border:0}
+#st{font-size:11px;opacity:.8;margin-top:4px}
+</style></head><body>
+<div id="pin"><h2 id="pt">Recepção · Réveillon</h2><input id="pi" type="password" inputmode="numeric" placeholder="Senha" maxlength="8"><button onclick="entrar()" style="padding:10px 24px;font-size:16px;border-radius:10px;border:0">Entrar</button><div id="pe" style="color:#f99"></div></div>
+<header><h1 id="tit">Recepção<small id="sub"></small></h1><div class="cnt"><div><b id="n1">0</b><span>chegaram</span></div><div><b id="n2">0</b><span>esperados</span></div><div><b id="n3">0</b><span>faltam</span></div><div><b id="n4">0</b><span>mesas completas</span></div></div><div class="bar"><i id="bar"></i></div><div id="st"></div></header>
+<div class="tools"><input class="s" id="q" placeholder="Buscar nome ou nº da mesa…" oninput="draw()"><div class="fl" id="fl"></div></div>
+<main id="lst"></main>
+<script>
+const U=/[?&]u=texas/i.test(location.search)?'texas':'cali';if(U=='texas')document.body.className='tx';
+const NOME=U=='texas'?'Texas Country Bar':'Cali Cravings';
+const BASE='https://cozinha-pro-194a7-default-rtdb.firebaseio.com/'+(U=='texas'?'reveillon2027texas':'reveillon2027');
+document.getElementById('tit').firstChild.textContent=NOME+' · Recepção';document.getElementById('sub').textContent='Réveillon 2027 · check de chegada';document.title=NOME+' · Recepção Réveillon';document.getElementById('pt').textContent=NOME;
+const PIN='2202';let mesas={},rec={},filtro='todas',busy=0;
+function entrar(){if(document.getElementById('pi').value==PIN){try{localStorage.setItem('rcpin','1')}catch(e){}document.getElementById('pin').style.display='none';ini()}else document.getElementById('pe').textContent='Senha incorreta'}
+document.getElementById('pi').addEventListener('keydown',e=>{if(e.key=='Enter')entrar()});
+let ok=false;try{ok=localStorage.getItem('rcpin')=='1'}catch(e){}if(ok){document.getElementById('pin').style.display='none'}
+const FL=[['todas','Todas'],['faltam','Faltam chegar'],['completas','Completas'],['pend','Pendências']];
+document.getElementById('fl').innerHTML=FL.map(f=>`<button data-f="${f[0]}" onclick="setF('${f[0]}')">${f[1]}</button>`).join('');
+function setF(f){filtro=f;draw()}
+const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function guests(e){const cv=Array.isArray(e.convidados)?e.convidados.slice():Object.values(e.convidados||{});const p=parseInt(e.pessoas,10)||0;const r=cv.map(n=>({n,x:0}));for(let i=cv.length;i<p;i++)r.push({n:'Convidado '+(i+1)+' (sem nome)',x:1});return r}
+function info(n){const e=mesas[n],r=rec[n]||{},c=r.c||{},gs=guests(e);let ch=0;gs.forEach((g,i)=>{if(c['g'+i])ch++});const p=parseInt(e.pessoas,10)||0;const nomes=(Array.isArray(e.convidados)?e.convidados:Object.values(e.convidados||{})).length;
+ const pend=[];if(!nomes)pend.push('sem nomes');else if(p&&nomes<p)pend.push('faltam '+(p-nomes)+' nome(s)');if(p&&nomes>p)pend.push('nomes acima da lotação');if(!p)pend.push('nº de pessoas vazio');
+ return{gs,ch,tot:gs.length,pend,c,r}}
+async function carregar(){try{const [m,r]=await Promise.all([fetch(BASE+'/mesas.json').then(x=>x.json()),fetch(BASE+'/recepcao.json').then(x=>x.json())]);if(busy)return;mesas={};for(const k in (m||{})){const s=(m[k]||{}).status;if(s=='reservada'||s=='solicitada')mesas[k]=m[k]}rec=r||{};document.getElementById('st').textContent='Atualizado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});draw()}catch(e){document.getElementById('st').textContent='Sem conexão — tentando de novo…'}}
+function draw(){const q=document.getElementById('q').value.trim().toLowerCase();document.querySelectorAll('#fl button').forEach(b=>b.classList.toggle('on',b.dataset.f==filtro));
+ const ns=Object.keys(mesas).sort((a,b)=>a-b);let C=0,T=0,MC=0;const h=[];
+ ns.forEach(n=>{const e=mesas[n],I=info(n);C+=I.ch;T+=I.tot;const comp=I.tot>0&&I.ch>=I.tot;if(comp)MC++;
+  if(q&&!(n.toLowerCase()==q||String(n).startsWith(q)&&/^\d+$/.test(q)||(e.nome||'').toLowerCase().includes(q)||I.gs.some(g=>g.n.toLowerCase().includes(q))))return;
+  if(filtro=='faltam'&&comp)return;if(filtro=='completas'&&!comp)return;if(filtro=='pend'&&!I.pend.length)return;
+  const cls=comp?'ok':I.ch?'part':(I.pend.length?'pend':'');
+  h.push(`<div class="m ${cls}"><div class="mh"><div><span class="mn">Mesa ${esc(n)}</span>${e.status=='solicitada'?'<span class="tag w">solicitada</span>':''}${I.pend.map(p=>'<span class="tag r">'+esc(p)+'</span>').join('')}<div class="mr">${esc(e.nome||'—')}${e.garcom?' · garçom '+esc(e.garcom):''}</div></div><div style="text-align:right"><b style="font-size:20px">${I.ch}/${I.tot}</b><div class="mr">chegaram</div></div></div>`+
+  I.gs.map((g,i)=>`<label class="g ${I.c['g'+i]?'d':''} ${g.x?'x':''}"><input type="checkbox" ${I.c['g'+i]?'checked':''} onchange="tog('${n}',${i},this.checked)"><span>${esc(g.n)}</span>${I.c['g'+i]?'<small>'+new Date(I.c['g'+i]).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small>':''}</label>`).join('')+
+  `<div class="act"><button class="p" onclick="todos('${n}',true)">Chegou a mesa toda</button><button onclick="todos('${n}',false)">Limpar</button></div><input class="ob" placeholder="Observação da recepção (atraso, pagamento…)" value="${esc(I.r.obs||'')}" onchange="obs('${n}',this.value)"></div>`)});
+ document.getElementById('lst').innerHTML=h.join('')||'<p style="text-align:center;color:#777">Nenhuma mesa encontrada.</p>';
+ document.getElementById('n1').textContent=C;document.getElementById('n2').textContent=T;document.getElementById('n3').textContent=T-C;document.getElementById('n4').textContent=MC+'/'+ns.length;document.getElementById('bar').style.width=(T?Math.round(C*100/T):0)+'%'}
+async function save(n,data){busy++;try{await fetch(BASE+'/recepcao/'+n+'.json',{method:'PATCH',body:JSON.stringify(data)})}catch(e){alert('Erro ao salvar. Verifique a internet.')}busy--}
+function tog(n,i,v){rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const t=v?Date.now():null;if(v)rec[n].c['g'+i]=t;else delete rec[n].c['g'+i];draw();save(n,{c:{['g'+i]:t}})}
+function todos(n,v){const gs=guests(mesas[n]);rec[n]=rec[n]||{};rec[n].c=rec[n].c||{};const o={};gs.forEach((g,i)=>{if(v){if(!rec[n].c['g'+i]){rec[n].c['g'+i]=Date.now()}o['g'+i]=rec[n].c['g'+i]}else{delete rec[n].c['g'+i];o['g'+i]=null}});draw();save(n,{c:o})}
+function obs(n,v){rec[n]=rec[n]||{};rec[n].obs=v;save(n,{obs:v||null})}
+function ini(){carregar();setInterval(carregar,15000)}if(ok)ini();
+</script></body></html>
